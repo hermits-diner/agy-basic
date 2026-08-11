@@ -15,7 +15,7 @@ Antigravity CLI로 수업 도구를 만들고, GitHub에 올리고, Vercel로 �
 | `vibecoding-teacher-training.pptx` | PowerPoint 판. HTML에서 자동 생성 |
 | `vibecoding-handout.html` | 수강생 배포용 유인물 |
 | `build-pdf.ps1` | HTML → PDF 변환 |
-| `build_pptx.py` | HTML → PPTX 변환 (`pip install python-pptx` 필요) |
+| `build_pptx.py` | HTML → PPTX 변환 (`pip install python-pptx pillow` 필요) |
 | `.claude/skills/training-deck-design/` | 이 덱의 디자인 규칙 |
 
 **HTML이 원본입니다.** PDF와 PPTX는 여기서 생성되므로, 내용을 고칠 때는
@@ -69,8 +69,13 @@ HTML만 고치고 변환을 다시 돌리십시오.
 - 글과 아이콘은 사진 위에 얹혀 있지 않습니다. 사진이 사라져도 모든 장의
   내용이 온전합니다
 
-그래도 연수장 네트워크가 불안하다면 **PDF를 쓰십시오.** 사진이 안에
+그래도 연수장 네트워크가 불안하다면 **PDF나 PPTX를 쓰십시오.** 사진이 안에
 박혀 있어 완전히 오프라인입니다.
+
+PowerPoint에는 CSS 블렌드 모드가 없으므로, PPTX를 만들 때는 같은 2색 계산을
+미리 해서 이미지에 구워 넣습니다. 처리한 사진은 `.cache/photos/`에 남아
+다음 변환부터는 다시 내려받지 않습니다. 변환 중 사진을 못 받으면 덱과 같은
+방식으로 물러섭니다 — 흰 구멍 대신 팔레트 색면을 깔고 계속 진행합니다.
 
 ## PDF 다시 만들기
 

@@ -51,6 +51,118 @@ TOP  = 0.40
 BOT  = 6.86                      # 본문 하단 (그 아래는 chrome)
 
 # ─────────────────────────────────────────────────────────────
+# 사진
+#
+# 덱은 회색조 위에 딥 틸을 얹는 2색 처리를 CSS 블렌드 모드로 한다.
+# PowerPoint에는 블렌드 모드가 없으므로 같은 계산을 여기서 미리 해서
+# 이미지에 구워 넣는다. 결과 파일은 사진이 안에 박혀 있어 오프라인이다.
+#
+# 내려받기가 실패하면 덱과 같은 방식으로 물러선다 — 흰 구멍 대신
+# 팔레트 색면을 깔고 계속 진행한다. 사진은 얹는 층이지 기대는 층이 아니다.
+# ─────────────────────────────────────────────────────────────
+CACHE = ".cache/photos"
+
+DUO_SHADOW = (10, 44, 50)
+DUO_MID    = (12, 111, 114)
+DUO_HIGH   = (233, 239, 241)
+PLATE      = (10, 60, 64)
+
+try:
+    from PIL import Image, ImageDraw, ImageOps
+    HAVE_PIL = True
+except ImportError:
+    HAVE_PIL = False
+
+
+def _fetch(url, dest):
+    import urllib.request
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=45) as r:
+        data = r.read()
+    with open(dest, "wb") as f:
+        f.write(data)
+
+
+def _duotone(im):
+    g = ImageOps.autocontrast(ImageOps.grayscale(im), cutoff=1)
+    return ImageOps.colorize(g, DUO_SHADOW, DUO_HIGH,
+                             mid=DUO_MID, midpoint=140)
+
+
+def _cover_crop(im, w, h):
+    """object-fit: cover — 비율을 지키며 채우고 넘치는 쪽을 잘라낸다."""
+    sw, sh = im.size
+    scale = max(w / sw, h / sh)
+    nw, nh = max(1, round(sw * scale)), max(1, round(sh * scale))
+    im = im.resize((nw, nh), Image.LANCZOS)
+    return im.crop(((nw - w) // 2, (nh - h) // 2,
+                    (nw - w) // 2 + w, (nh - h) // 2 + h))
+
+
+def _ramp(n, stops):
+    """stops = [(위치 0~1, 알파 0~1)] → 길이 n 알파 목록 (선형 보간)."""
+    out = []
+    for i in range(n):
+        t = i / max(1, n - 1)
+        a = stops[0][1]
+        for (p0, a0), (p1, a1) in zip(stops, stops[1:]):
+            if t <= p0:
+                a = a0
+                break
+            if t <= p1:
+                a = a0 + (a1 - a0) * ((t - p0) / (p1 - p0 or 1))
+                break
+            a = a1
+        out.append(int(round(a * 255)))
+    return out
+
+
+def _scrim(im):
+    """표지용. 글이 얹히는 왼쪽과 카운터가 있는 바닥을 바탕색으로 덮는다."""
+    w, h = im.size
+    cols = _ramp(w, [(0.0, 1.0), (0.30, 1.0), (0.52, 0.90),
+                     (0.70, 0.40), (1.0, 0.10)])
+    rows = _ramp(h, [(0.0, 0.0), (0.80, 0.0), (1.0, 0.88)])
+    mask = Image.new("L", (w, h))
+    px = mask.load()
+    for y in range(h):
+        ry = rows[y]
+        for x in range(w):
+            v = cols[x]
+            px[x, y] = v if v > ry else ry
+    return Image.composite(Image.new("RGB", (w, h), DUO_HIGH), im, mask)
+
+
+def photo_file(url, w_in, h_in, scrim=False, dpi=150):
+    """URL → 색조를 구워 넣고 상자 비율에 맞춰 자른 PNG 경로."""
+    import hashlib
+    os.makedirs(CACHE, exist_ok=True)
+    w = max(1, int(w_in * dpi))
+    h = max(1, int(h_in * dpi))
+    key = hashlib.sha1(f"{url}|{w}x{h}|{scrim}".encode()).hexdigest()[:16]
+    out = os.path.join(CACHE, key + ".png")
+    if os.path.exists(out):
+        return out
+
+    if not HAVE_PIL:
+        return None
+
+    raw = os.path.join(CACHE, hashlib.sha1(url.encode()).hexdigest()[:16] + ".src")
+    try:
+        if not os.path.exists(raw):
+            _fetch(url, raw)
+        im = Image.open(raw).convert("RGB")
+        im = _scrim(_duotone(_cover_crop(im, w, h))) if scrim \
+            else _duotone(_cover_crop(im, w, h))
+    except Exception as e:                                  # 네트워크·파일 문제
+        print(f"  [사진] 받지 못해 색면으로 대체합니다 — {e}")
+        im = Image.new("RGB", (w, h), PLATE)
+
+    im.save(out)
+    return out
+
+
+# ─────────────────────────────────────────────────────────────
 # 최소 DOM
 # ─────────────────────────────────────────────────────────────
 VOID = {"br", "img", "input", "meta", "link", "hr", "use", "path",
@@ -663,7 +775,33 @@ def r_bul(slide, node, x, y, w, h):
 
 
 # 블록 종류 → (렌더러, 가중치, 최소 높이)
+def img_src(node):
+    for k in node.find_all("img"):
+        u = k.attrs.get("src")
+        if u:
+            return u
+    return None
+
+
+def r_photo(slide, node, x, y, w, h):
+    src = img_src(node)
+    path = photo_file(src, w, h) if src else None
+    if path:
+        slide.shapes.add_picture(path, Inches(x), Inches(y),
+                                 Inches(w), Inches(h))
+    else:
+        rect(slide, x, y, w, h, RGBColor(*PLATE))
+    cred = node.find_all("span", "credit")
+    if cred:
+        text(slide, x, y + h - 0.30, w - 0.14, 0.24, plain(cred[0]),
+             size=8, color=RGBColor(0xC8, 0xD8, 0xDA),
+             align=PP_ALIGN.RIGHT)
+
+
 def classify(n):
+    if "photo" in n.cls:
+        hgt = 1.28 if "short" in n.cls else 1.65
+        return (r_photo, hgt, hgt)
     if "cards" in n.cls:
         cards = [c for c in n.kids_el() if "card" in c.cls]
         cols = min(3 if "c3" in n.cls else (4 if "c4" in n.cls else 2),
@@ -722,6 +860,12 @@ def r_lead(slide, node, x, y, w, h):
 # ─────────────────────────────────────────────────────────────
 def cover(slide, sec):
     rect(slide, 0, 0, W, H, SURFACE)
+    bleed = [k for k in sec.find_all("div", "photo") if "bleed" in k.cls]
+    if bleed:
+        src = img_src(bleed[0])
+        path = photo_file(src, W, H, scrim=True) if src else None
+        if path:                       # 글보다 먼저 놓아야 뒤에 깔린다
+            slide.shapes.add_picture(path, 0, 0, Inches(W), Inches(H))
     rect(slide, 0, 0, W, 0.10, ACCENT)
     kick = sec.find_all("div", "kicker")
     h1 = sec.find_all("h1")
