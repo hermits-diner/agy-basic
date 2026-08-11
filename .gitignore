@@ -3,3 +3,7 @@ desktop.ini
 .DS_Store
 
 .cache/
+*.new.pdf
+*.new.pptx
+__pycache__/
+~$*

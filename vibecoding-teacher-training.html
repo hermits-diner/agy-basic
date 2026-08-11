@@ -111,15 +111,15 @@ body{
   container-type:size;
   background:var(--ground);
   overflow:hidden;
-  --t-display:5.2cqw;
-  --t-h1:3.9cqw;
-  --t-h2:2.55cqw;
-  --t-h3:1.95cqw;
-  --t-lead:2.0cqw;
-  --t-body:1.52cqw;
-  --t-small:1.26cqw;
-  --t-micro:1.05cqw;
-  --t-code:1.38cqw;
+  --t-display:5.46cqw;
+  --t-h1:4.10cqw;
+  --t-h2:2.68cqw;
+  --t-h3:2.05cqw;
+  --t-lead:2.10cqw;
+  --t-body:1.60cqw;
+  --t-small:1.32cqw;
+  --t-micro:1.10cqw;
+  --t-code:1.45cqw;
   --pad-x:5.6cqw;
   --pad-y:4.6cqw;
 }
@@ -179,7 +179,15 @@ h3{font-size:var(--t-h3);font-weight:700;letter-spacing:-.01em;line-height:1.3}
 .sub{margin-top:1.1cqw;flex:0 0 auto}
 
 /* body region ------------------------------------------------------ */
-.fill{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:1.8cqw}
+/* safe center — 자리가 있으면 가운데, 넘치면 위 정렬로 물러선다.
+   그냥 center 면 넘친 내용이 위아래 양쪽으로 흘러 제목과 리드 문장을
+   덮어 버린다. 넘치더라도 읽는 순서의 앞쪽은 지켜야 한다. */
+.fill{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:safe center;gap:1.8cqw}
+/* 빡빡한 슬라이드에서 flex 는 아이템을 눌러 서로 겹치게 만든다. 눌리면
+   글자가 잘려 못 읽게 되는 것들을 압축 대상에서 뺀다 — 제목·리드 문장,
+   명령어 줄, 표. 줄어드는 쪽은 여백이 있는 카드·설명이어야 한다. */
+.slide>h1,.slide>.lead,.slide>.eyebrow{flex-shrink:0}
+.fill>.cmd,.fill>.tw,.fill>table,.fill>.prompt{flex-shrink:0}
 .fill.top{justify-content:flex-start;padding-top:2.2cqw}
 
 /* icons ------------------------------------------------------------ */

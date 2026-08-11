@@ -45,6 +45,10 @@ F_SANS  = "맑은 고딕"
 F_MONO  = "Consolas"
 F_SERIF = "Georgia"
 
+# 화면 덱의 타입 스케일과 같은 배율.  글자만 키우고 줄 수 계산을 그대로 두면
+# 상자가 모자라 글이 잘리므로, 글자 크기와 높이 어림값에 함께 곱한다.
+TS = 1.05
+
 W, H = 13.3333, 7.5              # 16:9 인치
 MX   = 0.62                      # 좌우 여백
 TOP  = 0.40
@@ -334,6 +338,7 @@ def rect(slide, x, y, w, h, fill):
 def text(slide, x, y, w, h, runs, size=12, color=INK, bold=False, font=F_SANS,
          align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, spacing=1.06, italic=False,
          space_after=0):
+    size = size * TS
     tb = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
     tf = tb.text_frame
     tf.word_wrap = True
@@ -380,7 +385,7 @@ def est_lines(runs, chars_per_line):
 # 한글은 글자 하나가 글자 크기와 거의 같은 폭을 차지한다.
 # 폭(인치)과 글자 크기(pt)로 한 줄에 들어가는 글자 수를 잡는다.
 def cpl(width_in, pt):
-    return max(8, int(width_in * 72 / (pt * 1.02)))
+    return max(8, int(width_in * 72 / (pt * TS * 1.02)))
 
 
 def label_font(s):
@@ -394,7 +399,7 @@ def mono_lines(node, width_in=None, pt=None):
     lines = raw.split("\n")
     if not width_in or not pt:
         return max(1, len(lines))
-    cap = max(8, width_in * 72 / (pt * 0.60))          # Consolas 한 글자 폭
+    cap = max(8, width_in * 72 / (pt * TS * 0.60))     # Consolas 한 글자 폭
     total = 0
     for ln in lines:
         # 한글은 고정폭에서 두 칸을 차지한다
@@ -404,12 +409,12 @@ def mono_lines(node, width_in=None, pt=None):
 
 
 def mono_h(node, pad, per_line, width_in=None, pt=None):
-    return pad + per_line * mono_lines(node, width_in, pt)
+    return pad + per_line * TS * mono_lines(node, width_in, pt)
 
 
 def card_min_h(c, tw):
     """카드 하나가 내용을 다 담는 데 필요한 높이."""
-    h = 0.34
+    h = 0.34 * TS
     kids = c.kids_el()
     if any("ic-badge" in k.cls for k in kids):
         h += 0.30
@@ -799,6 +804,17 @@ def r_photo(slide, node, x, y, w, h):
 
 
 def classify(n):
+    """블록 종류 -> (그리는 함수, 선호 높이, 최소 높이).
+
+    글자가 TS 배 커졌으므로 높이 어림값도 같은 배율로 키운다.  사진은
+    비율이 정해진 상자라 배율을 먹이지 않는다."""
+    f, wt, mn = _classify(n)
+    if f in (None, r_photo):
+        return (f, wt, mn)
+    return (f, wt * TS, mn * TS)
+
+
+def _classify(n):
     if "photo" in n.cls:
         hgt = 1.28 if "short" in n.cls else 1.65
         return (r_photo, hgt, hgt)
@@ -929,7 +945,7 @@ def build_slide(prs, sec, idx, total):
     if h1:
         rr = runs_of(h1[0])
         nl = est_lines(rr, 30)
-        hh = 0.52 * nl
+        hh = 0.52 * TS * nl
         text(slide, MX, y, W - MX * 2, hh, rr, size=27, color=INK, bold=True,
              spacing=1.14)
         y += hh + 0.16
@@ -937,7 +953,7 @@ def build_slide(prs, sec, idx, total):
     leads = [k for k in sec.kids_el() if k.tag == "p" and "lead" in k.cls]
     if leads:
         rr = runs_of(leads[0])
-        hh = 0.31 * est_lines(rr, cpl(W - MX * 2, 14))
+        hh = 0.31 * TS * est_lines(rr, cpl(W - MX * 2, 14))
         r_lead(slide, leads[0], MX, y, W - MX * 2, hh)
         y += hh + 0.14
 
