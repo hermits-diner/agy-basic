@@ -1,0 +1,1573 @@
+<title>바이브코딩 교사 연수 · Antigravity CLI로 수업 도구 만들기</title>
+<style>
+/* ============================================================
+   TOKENS — light is the base (classroom projector, lights on)
+   ============================================================ */
+:root{
+  --ground:#EEF1F4;
+  --surface:#FFFFFF;
+  --surface-2:#E4E9EE;
+  --ink:#101A26;
+  --ink-2:#2C3B4A;
+  --muted:#61707E;
+  --line:#CBD4DC;
+  --line-soft:#DEE4EA;
+  --accent:#0C6F72;
+  --accent-ink:#08494B;
+  --accent-soft:#D6E9E8;
+  --ember:#C2571A;
+  --ember-soft:#F6E3D5;
+  --code-bg:#0E1C26;
+  --code-ink:#DCE7EC;
+  --code-line:#1E3340;
+  --ok:#1E7A4B;
+  --bad:#B23A2E;
+  --shadow:0 .18cqw .9cqw rgba(16,26,38,.10), 0 .04cqw .18cqw rgba(16,26,38,.06);
+
+  /* photo tinting — the plate paints before the image arrives */
+  --photo-plate:#0A3C40;
+  --photo-wash:linear-gradient(155deg,rgba(12,111,114,.42),rgba(8,58,61,.84));
+  --photo-scrim:linear-gradient(100deg,#EEF1F4 22%,rgba(238,241,244,.80) 44%,rgba(238,241,244,.12) 74%,rgba(238,241,244,0));
+  --photo-scrim-cover:linear-gradient(to top,rgba(238,241,244,.88),rgba(238,241,244,0) 20%),linear-gradient(96deg,#EEF1F4 30%,rgba(238,241,244,.90) 52%,rgba(238,241,244,.40) 70%,rgba(238,241,244,.10));
+  --photo-credit:rgba(255,255,255,.60);
+
+  --font-sans:'Pretendard Variable','Pretendard',-apple-system,'Apple SD Gothic Neo','Malgun Gothic','맑은 고딕',system-ui,sans-serif;
+  --font-serif:Georgia,'Times New Roman','Batang',serif;
+  --font-mono:'Cascadia Mono','Consolas','D2Coding','Menlo','Courier New',monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --ground:#0B131A;
+    --surface:#131F28;
+    --surface-2:#1B2A34;
+    --ink:#E7EEF2;
+    --ink-2:#C3D0D8;
+    --muted:#8598A4;
+    --line:#2A3A45;
+    --line-soft:#213038;
+    --accent:#45B3AF;
+    --accent-ink:#8AD6D1;
+    --accent-soft:#16333A;
+    --ember:#EE8B44;
+    --ember-soft:#3A2416;
+    --code-bg:#08121A;
+    --code-ink:#D3E2E9;
+    --code-line:#1B2E39;
+    --ok:#4FBF85;
+    --bad:#E5705F;
+    --shadow:0 .18cqw .9cqw rgba(0,0,0,.45), 0 .04cqw .18cqw rgba(0,0,0,.30);
+    --photo-plate:#0C2C30;
+    --photo-wash:linear-gradient(155deg,rgba(69,179,175,.22),rgba(6,26,30,.88));
+    --photo-scrim:linear-gradient(100deg,#0B131A 22%,rgba(11,19,26,.82) 44%,rgba(11,19,26,.14) 74%,rgba(11,19,26,0));
+    --photo-scrim-cover:linear-gradient(to top,rgba(11,19,26,.90),rgba(11,19,26,0) 20%),linear-gradient(96deg,#0B131A 30%,rgba(11,19,26,.92) 52%,rgba(11,19,26,.44) 70%,rgba(11,19,26,.12));
+    --photo-credit:rgba(255,255,255,.52);
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#0B131A;
+  --surface:#131F28;
+  --surface-2:#1B2A34;
+  --ink:#E7EEF2;
+  --ink-2:#C3D0D8;
+  --muted:#8598A4;
+  --line:#2A3A45;
+  --line-soft:#213038;
+  --accent:#45B3AF;
+  --accent-ink:#8AD6D1;
+  --accent-soft:#16333A;
+  --ember:#EE8B44;
+  --ember-soft:#3A2416;
+  --code-bg:#08121A;
+  --code-ink:#D3E2E9;
+  --code-line:#1B2E39;
+  --ok:#4FBF85;
+  --bad:#E5705F;
+  --shadow:0 .18cqw .9cqw rgba(0,0,0,.45), 0 .04cqw .18cqw rgba(0,0,0,.30);
+  --photo-plate:#0C2C30;
+  --photo-wash:linear-gradient(155deg,rgba(69,179,175,.22),rgba(6,26,30,.88));
+  --photo-scrim:linear-gradient(100deg,#0B131A 22%,rgba(11,19,26,.82) 44%,rgba(11,19,26,.14) 74%,rgba(11,19,26,0));
+  --photo-scrim-cover:linear-gradient(to top,rgba(11,19,26,.90),rgba(11,19,26,0) 20%),linear-gradient(96deg,#0B131A 30%,rgba(11,19,26,.92) 52%,rgba(11,19,26,.44) 70%,rgba(11,19,26,.12));
+  --photo-credit:rgba(255,255,255,.52);
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--ground);
+  color:var(--ink);
+  font-family:var(--font-sans);
+  -webkit-font-smoothing:antialiased;
+  overflow:hidden;
+}
+
+/* ============================================================
+   STAGE — fixed 16:9 canvas, everything sized in cqw
+   ============================================================ */
+.deck{position:fixed;inset:0;display:grid;place-items:center}
+.stage{
+  position:relative;
+  width:min(100vw,177.78vh);
+  height:min(56.25vw,100vh);
+  container-type:size;
+  background:var(--ground);
+  overflow:hidden;
+  --t-display:5.2cqw;
+  --t-h1:3.9cqw;
+  --t-h2:2.55cqw;
+  --t-h3:1.95cqw;
+  --t-lead:2.0cqw;
+  --t-body:1.52cqw;
+  --t-small:1.26cqw;
+  --t-micro:1.05cqw;
+  --t-code:1.38cqw;
+  --pad-x:5.6cqw;
+  --pad-y:4.6cqw;
+}
+
+/* progress + chrome ------------------------------------------------ */
+.rail{position:absolute;top:0;left:0;right:0;height:.34cqw;background:var(--line-soft);z-index:6}
+.rail-fill{height:100%;width:0;background:var(--accent);transition:width .32s cubic-bezier(.4,0,.2,1)}
+.chrome{
+  position:absolute;left:var(--pad-x);right:var(--pad-x);bottom:2.1cqw;
+  display:flex;align-items:baseline;justify-content:space-between;
+  font-size:var(--t-micro);color:var(--muted);letter-spacing:.09em;z-index:5;
+  pointer-events:none;
+}
+.chrome b{font-weight:600;color:var(--ink-2);letter-spacing:.05em}
+.chrome .count{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+/* slides ----------------------------------------------------------- */
+.slide{
+  position:absolute;inset:0;
+  padding:var(--pad-y) var(--pad-x) 5.6cqw;
+  display:none;flex-direction:column;
+}
+.slide.is-active{display:flex;animation:rise .34s cubic-bezier(.22,.7,.3,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(1.1cqw)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+  .slide.is-active{animation:none}
+  .rail-fill{transition:none}
+}
+
+/* section eyebrow -------------------------------------------------- */
+.eyebrow{
+  display:flex;align-items:center;gap:.9cqw;
+  font-size:var(--t-micro);letter-spacing:.16em;text-transform:uppercase;
+  color:var(--accent);font-weight:700;margin-bottom:1.5cqw;flex:0 0 auto;
+}
+.eyebrow .num{
+  font-family:var(--font-serif);font-style:italic;font-weight:400;
+  font-size:var(--t-h3);letter-spacing:0;text-transform:none;color:var(--ember);
+  line-height:1;
+}
+.eyebrow .bar{flex:1;height:1px;background:var(--line);max-width:9cqw}
+.eyebrow .time{
+  margin-left:auto;color:var(--muted);font-weight:600;letter-spacing:.1em;
+  font-family:var(--font-mono);
+}
+
+/* headings --------------------------------------------------------- */
+h1{font-size:var(--t-h1);font-weight:800;letter-spacing:-.022em;line-height:1.18;text-wrap:balance}
+h2{font-size:var(--t-h2);font-weight:800;letter-spacing:-.018em;line-height:1.25;text-wrap:balance}
+h3{font-size:var(--t-h3);font-weight:700;letter-spacing:-.01em;line-height:1.3}
+.lead{font-size:var(--t-lead);color:var(--ink-2);line-height:1.55;font-weight:500;max-width:64ch;text-wrap:pretty}
+.body{font-size:var(--t-body);color:var(--ink-2);line-height:1.65;max-width:62ch}
+.small{font-size:var(--t-small);color:var(--muted);line-height:1.6}
+.hl{color:var(--accent);font-weight:800}
+.hl-e{color:var(--ember);font-weight:800}
+.slide > h1,.slide > h2{flex:0 0 auto}
+.sub{margin-top:1.1cqw;flex:0 0 auto}
+
+/* body region ------------------------------------------------------ */
+.fill{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:1.8cqw}
+.fill.top{justify-content:flex-start;padding-top:2.2cqw}
+
+/* icons ------------------------------------------------------------ */
+.ic{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.ic-badge{
+  width:3.4cqw;height:3.4cqw;border-radius:.9cqw;
+  display:grid;place-items:center;flex:0 0 auto;
+  background:var(--accent-soft);color:var(--accent);
+}
+.ic-badge .ic{width:1.9cqw;height:1.9cqw;stroke-width:1.6}
+.ic-badge.ember{background:var(--ember-soft);color:var(--ember)}
+
+/* cards ------------------------------------------------------------ */
+.cards{display:grid;gap:1.5cqw}
+.c2{grid-template-columns:repeat(2,1fr)}
+.c3{grid-template-columns:repeat(3,1fr)}
+.c4{grid-template-columns:repeat(4,1fr)}
+.card{
+  background:var(--surface);border:1px solid var(--line-soft);border-radius:1.1cqw;
+  padding:1.7cqw 1.8cqw;display:flex;flex-direction:column;gap:.85cqw;
+  box-shadow:var(--shadow);
+}
+.card h3{color:var(--ink)}
+.card p{font-size:var(--t-small);color:var(--muted);line-height:1.6}
+.card .cap{
+  font-family:var(--font-serif);font-style:italic;color:var(--ember);
+  font-size:var(--t-h3);line-height:1;
+}
+.card.accent{border-color:var(--accent);background:var(--accent-soft)}
+.card.accent p{color:var(--accent-ink)}
+.card.flat{box-shadow:none;background:transparent;border-style:dashed}
+
+/* step list -------------------------------------------------------- */
+.steps{display:flex;flex-direction:column;gap:1.15cqw}
+.step{display:flex;gap:1.3cqw;align-items:flex-start}
+.step .n{
+  font-family:var(--font-mono);font-size:var(--t-small);font-weight:700;
+  width:2.3cqw;height:2.3cqw;border-radius:50%;flex:0 0 auto;
+  display:grid;place-items:center;
+  background:var(--accent);color:var(--surface);
+  margin-top:.15cqw;
+}
+.step .n.e{background:var(--ember)}
+.step .n.g{background:var(--muted)}
+.step .tx{font-size:var(--t-body);line-height:1.55;color:var(--ink-2)}
+.step .tx b{color:var(--ink);font-weight:700}
+
+/* bullets ---------------------------------------------------------- */
+.bul{display:flex;flex-direction:column;gap:1.05cqw;list-style:none}
+.bul li{display:flex;gap:.95cqw;font-size:var(--t-body);line-height:1.55;color:var(--ink-2)}
+.bul li .ic{width:1.5cqw;height:1.5cqw;margin-top:.24cqw;color:var(--accent)}
+.bul li b{color:var(--ink);font-weight:700}
+.bul.warn li .ic{color:var(--ember)}
+
+/* code / command --------------------------------------------------- */
+.cmd{
+  position:relative;background:var(--code-bg);color:var(--code-ink);
+  border-radius:1cqw;padding:1.5cqw 1.7cqw;border:1px solid var(--code-line);
+  font-family:var(--font-mono);font-size:var(--t-code);line-height:1.62;
+  overflow-x:auto;white-space:pre;
+}
+.cmd.big{font-size:2.2cqw;padding:2.2cqw 2cqw;text-align:center;white-space:normal;word-break:break-all}
+.cmd .p{color:var(--accent-ink);user-select:none}
+.cmd .c{color:#7C93A0}
+.cmd-label{
+  display:flex;align-items:center;gap:.6cqw;
+  font-size:var(--t-micro);letter-spacing:.13em;text-transform:uppercase;
+  color:var(--muted);font-weight:700;margin-bottom:.7cqw;
+}
+.cmd-label .ic{width:1.25cqw;height:1.25cqw}
+.copy{
+  position:absolute;top:.85cqw;right:.85cqw;
+  font-family:var(--font-sans);font-size:var(--t-micro);font-weight:700;
+  padding:.45cqw .85cqw;border-radius:.5cqw;cursor:pointer;
+  background:rgba(255,255,255,.09);color:var(--code-ink);
+  border:1px solid rgba(255,255,255,.16);letter-spacing:.04em;
+}
+.copy:hover{background:rgba(255,255,255,.17)}
+.copy:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.copy.done{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* prompt box ------------------------------------------------------- */
+.prompt{
+  position:relative;background:var(--surface);border:1px solid var(--line);
+  border-left:.4cqw solid var(--accent);border-radius:.4cqw 1cqw 1cqw .4cqw;
+  padding:1.5cqw 1.8cqw;font-size:var(--t-body);line-height:1.7;color:var(--ink-2);
+  white-space:pre-wrap;box-shadow:var(--shadow);
+}
+.prompt .copy{
+  background:var(--surface-2);color:var(--ink-2);border-color:var(--line);
+}
+.prompt .copy:hover{background:var(--line-soft)}
+.prompt .copy.done{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* table ------------------------------------------------------------ */
+.tw{overflow-x:auto;border-radius:1cqw;border:1px solid var(--line-soft);background:var(--surface);box-shadow:var(--shadow)}
+table{border-collapse:collapse;width:100%;font-size:var(--t-small)}
+th,td{text-align:left;padding:1.02cqw 1.4cqw;border-bottom:1px solid var(--line-soft);vertical-align:top;line-height:1.5}
+th{
+  font-size:var(--t-micro);letter-spacing:.11em;text-transform:uppercase;
+  color:var(--muted);font-weight:700;background:var(--surface-2);
+}
+tr:last-child td{border-bottom:none}
+td b{color:var(--ink);font-weight:700}
+tr.pick td{background:var(--accent-soft)}
+tr.pick td b{color:var(--accent-ink)}
+.tag{
+  display:inline-block;font-size:var(--t-micro);font-weight:700;letter-spacing:.05em;
+  padding:.22cqw .7cqw;border-radius:.4cqw;background:var(--accent);color:#fff;
+  margin-left:.5cqw;vertical-align:.1em;
+}
+
+/* callout ---------------------------------------------------------- */
+.note{
+  display:flex;gap:1.2cqw;align-items:flex-start;
+  background:var(--ember-soft);border-radius:1cqw;padding:1.4cqw 1.7cqw;
+  border:1px solid transparent;
+}
+.note .ic{width:2cqw;height:2cqw;color:var(--ember);margin-top:.1cqw}
+.note p{font-size:var(--t-small);line-height:1.6;color:var(--ink-2)}
+.note b{color:var(--ember);font-weight:800}
+.note.good{background:var(--accent-soft)}
+.note.good .ic{color:var(--accent)}
+.note.good b{color:var(--accent-ink)}
+
+/* compare ---------------------------------------------------------- */
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:1.6cqw;align-items:stretch}
+.vs .arrow{display:grid;place-items:center;color:var(--muted)}
+.vs .arrow .ic{width:2.4cqw;height:2.4cqw}
+.pane{
+  border-radius:1.1cqw;padding:1.7cqw;display:flex;flex-direction:column;gap:1cqw;
+  border:1px solid var(--line-soft);background:var(--surface);box-shadow:var(--shadow);
+}
+.pane.fail{border-color:var(--bad)}
+.pane.pass{border-color:var(--accent);background:var(--accent-soft)}
+.pane .hd{display:flex;align-items:center;gap:.8cqw;font-size:var(--t-h3);font-weight:800}
+.pane.fail .hd{color:var(--bad)}
+.pane.pass .hd{color:var(--accent-ink)}
+.pane .hd .ic{width:1.9cqw;height:1.9cqw}
+.pane p{font-size:var(--t-small);color:var(--muted);line-height:1.6}
+.pane.pass p{color:var(--accent-ink)}
+.screen{
+  background:var(--code-bg);border-radius:.7cqw;padding:1.2cqw;
+  font-family:var(--font-mono);font-size:var(--t-small);color:var(--code-ink);
+  display:flex;align-items:center;justify-content:center;min-height:5.5cqw;text-align:center;
+}
+.screen.err{color:#E5705F}
+.screen.ok{color:#4FBF85}
+
+/* journey map ------------------------------------------------------ */
+.map{display:flex;align-items:stretch;gap:0;width:100%}
+.leg{flex:1;display:flex;flex-direction:column;gap:.8cqw;position:relative;padding:0 1.1cqw}
+.leg:not(:last-child):after{
+  content:"";position:absolute;right:-.55cqw;top:1.55cqw;
+  width:1.1cqw;height:1px;background:var(--line);
+}
+.leg .dot{
+  width:3.1cqw;height:3.1cqw;border-radius:50%;display:grid;place-items:center;
+  background:var(--surface);border:1px solid var(--line);color:var(--muted);
+  box-shadow:var(--shadow);
+}
+.leg .dot .ic{width:1.6cqw;height:1.6cqw}
+.leg.on .dot{background:var(--accent);border-color:var(--accent);color:#fff}
+.leg h3{font-size:var(--t-small);font-weight:800;color:var(--ink)}
+.leg p{font-size:var(--t-micro);color:var(--muted);line-height:1.5}
+.leg .t{font-family:var(--font-mono);font-size:var(--t-micro);color:var(--ember);font-weight:700}
+
+/* cover ------------------------------------------------------------ */
+.cover{justify-content:center;gap:0;position:relative}
+.cover .kicker{
+  font-family:var(--font-serif);font-style:italic;font-size:var(--t-lead);
+  color:var(--ember);margin-bottom:1.4cqw;
+}
+.cover h1{font-size:var(--t-display);max-width:24ch}
+.cover .rule{width:8cqw;height:.32cqw;background:var(--accent);margin:2.2cqw 0}
+.cover .meta{display:flex;gap:2.6cqw;font-size:var(--t-small);color:var(--muted)}
+.cover .meta div{display:flex;align-items:center;gap:.6cqw}
+.cover .meta .ic{width:1.5cqw;height:1.5cqw;color:var(--accent)}
+.lift{
+  position:absolute;right:calc(var(--pad-x) * .4);top:50%;transform:translateY(-50%);
+  width:26cqw;height:26cqw;opacity:.5;pointer-events:none;
+}
+.lift .ln{stroke:var(--accent);fill:none;stroke-width:1.1;stroke-linecap:round}
+.lift .ln.e{stroke:var(--ember)}
+
+/* recap ------------------------------------------------------------ */
+.recap{display:grid;grid-template-columns:repeat(2,1fr);gap:1.1cqw 2.4cqw}
+.recap .r{display:flex;gap:1cqw;align-items:flex-start}
+.recap .r .ic{width:1.7cqw;height:1.7cqw;color:var(--accent);margin-top:.2cqw}
+.recap .r span{font-size:var(--t-body);color:var(--ink-2);line-height:1.5}
+.recap .r b{color:var(--ink);font-weight:700}
+
+/* links ------------------------------------------------------------ */
+.links{display:flex;flex-direction:column;gap:.9cqw}
+.links a{
+  display:flex;align-items:center;gap:.9cqw;font-size:var(--t-body);
+  color:var(--accent);text-decoration:none;font-weight:600;
+  border-bottom:1px solid var(--line-soft);padding-bottom:.9cqw;
+}
+.links a:hover{color:var(--ember)}
+.links a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.links .u{font-family:var(--font-mono);font-size:var(--t-small);color:var(--muted);margin-left:auto}
+
+/* hint ------------------------------------------------------------- */
+.hint{
+  position:fixed;bottom:1.4rem;left:50%;transform:translateX(-50%);
+  background:var(--ink);color:var(--ground);border-radius:2rem;
+  padding:.5rem 1.1rem;font-size:.78rem;letter-spacing:.03em;z-index:20;
+  font-family:var(--font-sans);transition:opacity .5s;
+}
+.hint.gone{opacity:0;pointer-events:none}
+kbd{
+  font-family:var(--font-mono);background:rgba(255,255,255,.16);
+  border-radius:.25rem;padding:.05rem .35rem;margin:0 .1rem;
+}
+
+/* ============================================================
+   PHOTOS — hotlinked stills pulled into the deck palette.
+   A photo is a layer laid on top, never one leaned on. The tint
+   plate paints first, so a slow or blocked image leaves a teal
+   field instead of a white hole and every slide still reads.
+   ============================================================ */
+.photo{
+  position:relative;overflow:hidden;isolation:isolate;
+  background:var(--photo-plate);border-radius:1.1cqw;
+}
+.photo img{
+  display:block;width:100%;height:100%;object-fit:cover;
+  filter:grayscale(1) contrast(1.06);
+}
+.photo.no-img img{display:none}
+.photo::before,.photo::after{content:"";position:absolute;inset:0;pointer-events:none}
+.photo::before{background:var(--accent);mix-blend-mode:color;opacity:.72;z-index:1}
+.photo::after{background:var(--photo-wash);mix-blend-mode:multiply;z-index:2}
+.photo .scrim{position:absolute;inset:0;z-index:3;background:var(--photo-scrim)}
+.photo .credit{
+  position:absolute;right:.9cqw;bottom:.6cqw;z-index:4;
+  font-size:.8cqw;letter-spacing:.05em;color:var(--photo-credit);
+}
+
+/* full-width band, sits as a block inside .fill */
+.media{flex:0 0 auto;height:12.4cqw}
+.media.short{height:9.6cqw}
+
+/* cover — full bleed behind the title, scrimmed on the text side.
+   Only z-index is set here: .lift is positioned absolutely by its own
+   rule and must keep that, so nothing here may touch `position`. */
+/* .cover overrides .slide's position:absolute with position:relative, so it
+   is only as tall as its text. Pin the bleed to the stage's own height
+   (56.25cqw == 16:9) instead of inset:0, or it stops mid-slide. */
+.cover .photo.bleed{
+  position:absolute;left:0;right:0;top:0;height:56.25cqw;
+  border-radius:0;z-index:0;
+}
+.cover .photo.bleed::before{opacity:.85}
+.cover .photo.bleed .scrim{background:var(--photo-scrim-cover)}
+.cover .kicker,.cover h1,.cover .rule,.cover .meta{position:relative;z-index:2}
+.cover .lift{z-index:2}
+
+/* ============================================================
+   PRINT — one slide per page, same 16:9 proportions.
+   The size container moves from .stage to .slide so every cqw
+   measurement re-resolves against the paper instead of the screen.
+   ============================================================ */
+@media print{
+  @page{size:338.67mm 190.5mm;margin:0}
+  html,body{height:auto;overflow:visible;background:#fff}
+  body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .deck{position:static;display:block}
+  .stage{
+    width:auto;height:auto;overflow:visible;
+    container-type:normal;background:none;counter-reset:pg;
+  }
+  .slide{
+    position:relative;inset:auto;display:flex;
+    width:338.67mm;height:190.5mm;
+    container-type:size;
+    background:var(--ground);
+    break-after:page;page-break-after:always;
+    counter-increment:pg;
+    animation:none;
+  }
+  .slide:last-of-type{break-after:auto;page-break-after:auto}
+  .rail,.hint,.chrome,.copy{display:none !important}
+  .slide::after{
+    content:counter(pg);position:absolute;right:5.6cqw;bottom:2.4cqw;
+    font-family:var(--font-mono);font-size:1.05cqw;color:var(--muted);
+  }
+  .cover::after{content:none}
+  /* on paper the slide has a definite height, so pin the bleed to it
+     directly rather than to the 56.25cqw the screen rule has to guess */
+  .cover .photo.bleed{inset:0;height:auto}
+  .cmd{overflow:visible;white-space:pre-wrap;word-break:break-word}
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v11"/><path d="M7.5 10 12 14.5 16.5 10"/><path d="M4 20h16"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2.2"/><path d="M6.5 9.5 9.5 12.5 6.5 15.5"/><path d="M13 15.5h4.5"/></symbol>
+  <symbol id="i-agent" viewBox="0 0 24 24"><rect x="3.5" y="7.5" width="17" height="12" rx="3"/><path d="M12 3v4.5"/><circle cx="12" cy="3" r="1.3"/><circle cx="9" cy="13" r="1.1"/><circle cx="15" cy="13" r="1.1"/><path d="M9.5 16.5h5"/></symbol>
+  <symbol id="i-browser" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2.2"/><path d="M2.5 9h19"/><circle cx="6" cy="6.5" r=".7" fill="currentColor" stroke="none"/><circle cx="8.6" cy="6.5" r=".7" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-idea" viewBox="0 0 24 24"><path d="M12 2.8a6.2 6.2 0 0 0-3.7 11.2v2.3h7.4V14A6.2 6.2 0 0 0 12 2.8Z"/><path d="M9.6 19h4.8"/><path d="M10.4 21.4h3.2"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6.5" cy="5" r="2.3"/><circle cx="6.5" cy="19" r="2.3"/><circle cx="17.5" cy="9" r="2.3"/><path d="M6.5 7.3v9.4"/><path d="M17.5 11.3c0 3.4-2.8 5.4-11 5.4"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M2.8 12h18.4"/><path d="M12 2.8c2.4 2.6 3.7 5.9 3.7 9.2s-1.3 6.6-3.7 9.2c-2.4-2.6-3.7-5.9-3.7-9.2S9.6 5.4 12 2.8Z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.4a4 4 0 0 1 8 0v3.1"/><circle cx="12" cy="15.4" r="1.2"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.6 21.4 20H2.6L12 3.6Z"/><path d="M12 9.6v4.6"/><circle cx="12" cy="17.1" r=".95" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="m7.8 12.3 2.9 2.9 5.5-6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="m9 9 6 6"/><path d="m15 9-6 6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M12 6.8V12l3.4 2"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="1.8"/><rect x="3" y="14" width="18" height="6" rx="1.8"/><path d="M6.6 7h.02"/><path d="M6.6 17h.02"/><circle cx="6.6" cy="7" r=".85" fill="currentColor" stroke="none"/><circle cx="6.6" cy="17" r=".85" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M13.5 2.9H6.8a2 2 0 0 0-2 2v14.2a2 2 0 0 0 2 2h10.4a2 2 0 0 0 2-2V8.6l-5.7-5.7Z"/><path d="M13.4 3v5.5h5.6"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.2 20c0-3.2 2.6-5.4 5.8-5.4s5.8 2.2 5.8 5.4"/><path d="M16.4 5.2a3.2 3.2 0 0 1 0 5.9"/><path d="M17.6 14.9c2.1.6 3.4 2.3 3.4 5.1"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.8 3.4v3.1M14.2 3.4v3.1M9.8 17.5v3.1M14.2 17.5v3.1"/><path d="M3.4 9.8h3.1M3.4 14.2h3.1M17.5 9.8h3.1M17.5 14.2h3.1"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15"/><path d="m13.5 6.5 5.5 5.5-5.5 5.5"/></symbol>
+  <symbol id="i-lift" viewBox="0 0 24 24"><path d="M12 20V5"/><path d="m6.6 10.4 5.4-5.4 5.4 5.4"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.6" cy="12" r="4.1"/><path d="M11.7 12H21"/><path d="M17.6 12v3.3"/><path d="M20.2 12v2.3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.6" y="8.6" width="11.5" height="11.5" rx="2"/><path d="M15.4 5.6a2 2 0 0 0-2-2H5.9a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M6.9 18.7a4.4 4.4 0 0 1-.5-8.7 5.7 5.7 0 0 1 11 1.4 3.6 3.6 0 0 1-.5 7.3H6.9Z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20.4 11.3a8.4 8.4 0 1 0-.6 4.6"/><path d="M20.6 5.6v5.7h-5.7"/></symbol>
+ </defs>
+</svg>
+
+<div class="deck">
+ <div class="stage" id="stage">
+  <div class="rail"><div class="rail-fill" id="railFill"></div></div>
+
+  <!-- ══════════════════════ COVER ══════════════════════ -->
+  <section class="slide cover" data-sec="시작">
+    <div class="photo bleed">
+      <img src="https://images.unsplash.com/photo-1617755870291-1f0de453ad30?w=2400&q=80&auto=format&fit=crop"
+           alt="교실 책상 위에 열려 있는 노트북" loading="eager" decoding="async">
+      <span class="scrim"></span>
+    </div>
+    <svg class="lift" viewBox="0 0 200 200" aria-hidden="true">
+      <path class="ln" d="M40 170 Q100 150 160 60"/>
+      <path class="ln" d="M40 178 Q110 168 172 96" opacity=".55"/>
+      <path class="ln e" d="M148 66l12-8 2 14z"/>
+      <circle class="ln" cx="40" cy="170" r="5"/>
+      <circle class="ln" cx="100" cy="152" r="3.4" opacity=".7"/>
+      <path class="ln" d="M20 190h160" opacity=".35"/>
+    </svg>
+    <div class="kicker">고등학교 교사 직무연수 · 100분</div>
+    <h1>말로 만드는 수업 도구,<br>그리고 전 세계에 공개하기</h1>
+    <div class="rule"></div>
+    <div class="meta">
+      <div><svg class="ic"><use href="#i-terminal"/></svg>Antigravity CLI</div>
+      <div><svg class="ic"><use href="#i-chip"/></svg>Gemini 3.6 Flash</div>
+      <div><svg class="ic"><use href="#i-branch"/></svg>GitHub</div>
+      <div><svg class="ic"><use href="#i-cloud"/></svg>Vercel</div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ 사전 안내 ══════════════════════ -->
+  <section class="slide" data-sec="사전 준비">
+    <div class="eyebrow"><span class="num">00</span><span class="bar"></span>연수 전에 미리<span class="time">사전 과제</span></div>
+    <h1>연수 당일에는 설치할 시간이 없습니다</h1>
+    <p class="lead sub">아래 세 가지를 <b>연수 전에</b> 끝내 주세요. 당일에는 확인만 5분 하고 바로 만들기로 들어갑니다.</p>
+    <div class="fill">
+      <div class="cards c3">
+        <div class="card"><div class="ic-badge"><svg class="ic"><use href="#i-key"/></svg></div>
+          <h3>구글 계정 로그인</h3><p>학교 계정 말고 <b>개인 구글 계정</b>을 권합니다. 교육청 계정은 외부 서비스 로그인이 막혀 있는 경우가 있습니다.</p></div>
+        <div class="card"><div class="ic-badge"><svg class="ic"><use href="#i-download"/></svg></div>
+          <h3>Antigravity CLI 설치</h3><p>다음 장의 명령어 한 줄이면 끝납니다. 관리자 권한은 필요 없습니다.</p></div>
+        <div class="card"><div class="ic-badge"><svg class="ic"><use href="#i-branch"/></svg></div>
+          <h3>GitHub 가입</h3><p><span class="cap" style="font-size:inherit;font-style:normal;font-family:var(--font-mono);color:var(--muted)">github.com</span> 에서 가입만 해두세요. 이메일 인증까지 끝내 두면 좋습니다.</p></div>
+      </div>
+      <div class="note"><svg class="ic"><use href="#i-warn"/></svg>
+        <p><b>학교 PC를 쓰신다면</b> 미리 한 번 실행해 보세요. 교육청에서 PowerShell 스크립트 실행이나 외부 다운로드를 막아둔 경우가 있어, 연수 당일 이 지점에서 가장 많이 막힙니다.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="사전 준비">
+    <div class="eyebrow"><span class="num">00</span><span class="bar"></span>설치 명령어<span class="time">Windows</span></div>
+    <h1>PowerShell을 열고, 이 한 줄</h1>
+    <div class="fill">
+      <div>
+        <div class="cmd-label"><svg class="ic"><use href="#i-terminal"/></svg>Windows PowerShell</div>
+        <div class="cmd big" data-copy="irm https://antigravity.google/cli/install.ps1 | iex">irm https://antigravity.google/cli/install.ps1 | iex</div>
+      </div>
+      <div class="cards c2">
+        <div class="card flat">
+          <h3>PowerShell 여는 법</h3>
+          <p><b>시작 버튼</b> 옆 검색창에 <b>powershell</b> 이라고 치고 엔터. 파란색 또는 검은색 창이 뜨면 성공입니다.</p>
+        </div>
+        <div class="card flat">
+          <h3>맥을 쓰신다면</h3>
+          <div class="cmd" style="font-size:var(--t-small);padding:1cqw 1.2cqw" data-copy="curl -fsSL https://antigravity.google/cli/install.sh | bash">curl -fsSL https://antigravity.google/cli/install.sh | bash</div>
+        </div>
+      </div>
+      <div class="note good"><svg class="ic"><use href="#i-check"/></svg>
+        <p><b>설치가 끝나면 터미널 창을 완전히 닫았다가 다시 여세요.</b> 이걸 안 하면 다음 장의 확인 명령이 "찾을 수 없다"고 나옵니다. 가장 흔한 실수입니다.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="사전 준비">
+    <div class="eyebrow"><span class="num">00</span><span class="bar"></span>확인<span class="time">사전 과제</span></div>
+    <h1>제대로 깔렸는지 확인하기</h1>
+    <div class="fill">
+      <div class="steps">
+        <div class="step"><span class="n">1</span><span class="tx">터미널을 <b>새로</b> 열고 <b>agy</b> 라고 친 뒤 엔터를 누릅니다.</span></div>
+        <div class="step"><span class="n">2</span><span class="tx">브라우저가 자동으로 열리면서 <b>구글 로그인</b>을 요청합니다. 로그인해 주세요.</span></div>
+        <div class="step"><span class="n">3</span><span class="tx">터미널로 돌아와 화면이 바뀌어 있으면 <b>준비 완료</b>입니다.</span></div>
+      </div>
+      <div class="vs">
+        <div class="pane pass">
+          <div class="hd"><svg class="ic"><use href="#i-check"/></svg>이렇게 보이면 성공</div>
+          <div class="screen ok">Antigravity CLI 대화 화면이 열림</div>
+        </div>
+        <div class="arrow"></div>
+        <div class="pane fail">
+          <div class="hd"><svg class="ic"><use href="#i-x"/></svg>이렇게 나오면</div>
+          <div class="screen err">'agy' 용어가 인식되지 않습니다</div>
+          <p>터미널을 닫았다 다시 여세요. 그래도 안 되면 연수 시작 전에 알려 주세요.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="사전 준비">
+    <div class="eyebrow"><span class="num">00</span><span class="bar"></span>환경 변수<span class="time">막힐 때만</span></div>
+    <h1>"agy를 찾을 수 없습니다"가 나올 때</h1>
+    <p class="lead sub">윈도우는 <b>프로그램이 어디 있는지 적어둔 목록</b>을 보고 명령을 찾습니다. 그 목록이 <span class="hl">환경 변수 Path</span> 입니다.</p>
+    <div class="fill">
+      <div class="steps">
+        <div class="step"><span class="n">1</span><span class="tx"><b>먼저 터미널을 완전히 닫았다가 새로 여세요.</b> 열려 있던 창은 예전 목록을 그대로 들고 있습니다. <b>열에 아홉은 이걸로 해결됩니다.</b></span></div>
+        <div class="step"><span class="n">2</span><span class="tx">그래도 안 되면 <b>목록에 들어갔는지 확인</b>합니다.</span></div>
+      </div>
+      <div class="cmd" data-copy="where.exe agy"><span class="p">›</span> where.exe agy      <span class="c"># 경로가 나오면 정상, 아무것도 안 나오면 3단계로</span></div>
+      <div class="steps">
+        <div class="step"><span class="n e">3</span><span class="tx"><b>직접 넣어 줍니다.</b> 넣을 경로는 아래 한 줄입니다. 다음 장에서 넣는 방법을 보겠습니다.</span></div>
+      </div>
+      <div class="cmd" style="text-align:center" data-copy="%LOCALAPPDATA%\agy\bin">%LOCALAPPDATA%\agy\bin<span class="c">   ← C:\Users\내이름\AppData\Local\agy\bin 과 같은 곳</span></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="사전 준비">
+    <div class="eyebrow"><span class="num">00</span><span class="bar"></span>환경 변수 넣기<span class="time">막힐 때만</span></div>
+    <h1>Path에 경로 추가하기</h1>
+    <div class="fill">
+      <div class="cards c2">
+        <div class="card">
+          <div class="ic-badge"><svg class="ic"><use href="#i-browser"/></svg></div>
+          <h3>방법 A · 마우스로 (권장)</h3>
+          <div class="steps" style="gap:.72cqw">
+            <div class="step"><span class="n">1</span><span class="tx" style="font-size:var(--t-small)">시작 검색창에 <b>환경 변수</b> → <b>시스템 환경 변수 편집</b></span></div>
+            <div class="step"><span class="n">2</span><span class="tx" style="font-size:var(--t-small)">아래쪽 <b>환경 변수(N)…</b> 버튼 클릭</span></div>
+            <div class="step"><span class="n">3</span><span class="tx" style="font-size:var(--t-small)"><b>위쪽</b> "사용자 변수"에서 <b>Path</b> 선택 → <b>편집</b></span></div>
+            <div class="step"><span class="n">4</span><span class="tx" style="font-size:var(--t-small)"><b>새로 만들기</b> → 아까 그 경로 붙여넣기 → <b>확인</b>을 세 번</span></div>
+            <div class="step"><span class="n">5</span><span class="tx" style="font-size:var(--t-small)"><b>터미널을 새로 열기</b></span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="ic-badge ember"><svg class="ic"><use href="#i-terminal"/></svg></div>
+          <h3>방법 B · 명령 한 줄로</h3>
+          <p>PowerShell에 붙여넣고 엔터. 그 다음 <b>터미널을 새로 열면</b> 됩니다.</p>
+          <div class="cmd" style="font-size:var(--t-micro);padding:1cqw 1.1cqw;white-space:pre-wrap;word-break:break-all" data-copy="[Environment]::SetEnvironmentVariable(&quot;Path&quot;, [Environment]::GetEnvironmentVariable(&quot;Path&quot;,&quot;User&quot;) + &quot;;$env:LOCALAPPDATA\agy\bin&quot;, &quot;User&quot;)">[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path","User") + ";$env:LOCALAPPDATA\agy\bin", "User")</div>
+        </div>
+      </div>
+      <div class="note"><svg class="ic"><use href="#i-warn"/></svg>
+        <p><b>"사용자 변수"에 넣으세요.</b> 아래쪽 "시스템 변수"는 컴퓨터 전체에 영향을 주고 관리자 권한이 필요합니다. 위쪽 것만 건드리면 안전합니다. <b>기존에 있던 줄은 지우지 마세요.</b></p></div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ 1부 ══════════════════════ -->
+  <section class="slide" data-sec="1부 · 바이브코딩">
+    <div class="eyebrow"><span class="num">01</span><span class="bar"></span>오늘 만들 것<span class="time">10분</span></div>
+    <h1>100분 뒤, 선생님은 이걸 갖고 계실 겁니다</h1>
+    <div class="fill">
+      <div class="cards c3">
+        <div class="card"><div class="ic-badge"><svg class="ic"><use href="#i-users"/></svg></div>
+          <h3>모둠 편성기</h3><p>학생 이름을 붙여넣으면 모둠을 나눠주고 발표자를 뽑아주는 도구. 교실 TV에 띄워 바로 씁니다.</p></div>
+        <div class="card"><div class="ic-badge"><svg class="ic"><use href="#i-globe"/></svg></div>
+          <h3>내 인터넷 주소</h3><p>동료 선생님께 <b>링크만 보내면</b> 열리는 진짜 웹 주소. 설치도 로그인도 필요 없습니다.</p></div>
+        <div class="card"><div class="ic-badge"><svg class="ic"><use href="#i-server"/></svg></div>
+          <h3>서버가 있는 앱</h3><p>화면만 있는 게 아니라 <b>뒤에서 계산해 주는</b> 앱. 그리고 이걸 어디에 올려야 하는지.</p></div>
+      </div>
+      <p class="lead">코드는 한 줄도 직접 쓰지 않습니다. <span class="hl">한국어로 말하면 됩니다.</span></p>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="1부 · 바이브코딩">
+    <div class="eyebrow"><span class="num">01</span><span class="bar"></span>개념<span class="time">10분</span></div>
+    <h1>바이브코딩이란</h1>
+    <div class="fill">
+      <div class="vs">
+        <div class="pane">
+          <div class="hd" style="color:var(--muted)"><svg class="ic"><use href="#i-file"/></svg>지금까지의 코딩</div>
+          <p>문법을 배우고 → 코드를 한 줄씩 쓰고 → 오류를 고칩니다.<br><br><b>배우는 데만 몇 달.</b> 대부분 여기서 포기합니다.</p>
+        </div>
+        <div class="arrow"><svg class="ic"><use href="#i-arrow"/></svg></div>
+        <div class="pane pass">
+          <div class="hd"><svg class="ic"><use href="#i-agent"/></svg>바이브코딩</div>
+          <p>원하는 것을 <b>말로 설명하면</b> AI가 만들어 줍니다. 마음에 안 들면 다시 말해서 고칩니다.<br><br><b>필요한 능력은 "무엇이 필요한지 아는 것".</b></p>
+        </div>
+      </div>
+      <div class="note good"><svg class="ic"><use href="#i-idea"/></svg>
+        <p><b>선생님은 이미 유리합니다.</b> 무엇이 필요한지 아는 사람이 만드는 도구가, 개발은 잘하지만 교실을 모르는 사람이 만든 도구보다 낫습니다. 그동안 없었던 건 기술이 아니라 <b>만들 방법</b>이었습니다.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="1부 · 바이브코딩">
+    <div class="eyebrow"><span class="num">01</span><span class="bar"></span>도구 소개<span class="time">10분</span></div>
+    <h1>Antigravity 앱과 Antigravity CLI는 다릅니다</h1>
+    <p class="lead sub">이름이 같아서 가장 많이 헷갈리는 부분입니다. 오늘 쓰는 건 <span class="hl">CLI</span> 쪽입니다.</p>
+    <div class="fill">
+      <div class="vs">
+        <div class="pane">
+          <div class="hd" style="color:var(--muted)"><svg class="ic"><use href="#i-browser"/></svg>Antigravity (앱)</div>
+          <p>창이 뜨는 프로그램입니다. 편집기 화면이 있고 마우스로 조작합니다. 기능이 많은 대신 무겁습니다.</p>
+        </div>
+        <div class="arrow"></div>
+        <div class="pane pass">
+          <div class="hd"><svg class="ic"><use href="#i-terminal"/></svg>Antigravity CLI <span class="tag">오늘</span></div>
+          <p>터미널 창에서 <b>대화만</b> 합니다. 가볍고 빠릅니다. 실행 명령은 <b>agy</b> 한 글자짜리입니다.</p>
+        </div>
+      </div>
+      <div class="note"><svg class="ic"><use href="#i-warn"/></svg>
+        <p><b>앱을 이미 설치하셨어도 CLI는 따로 설치해야 합니다.</b> 둘은 별개의 프로그램입니다. 앱이 깔려 있다고 <b>agy</b> 명령이 되는 게 아닙니다.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="1부 · 바이브코딩">
+    <div class="eyebrow"><span class="num">01</span><span class="bar"></span>전체 지도<span class="time">100분</span></div>
+    <h1>오늘의 여정</h1>
+    <p class="lead sub">내 컴퓨터 안에만 있던 것이 <span class="hl">전 세계에서 열리는 주소</span>가 되기까지.</p>
+    <div class="fill">
+      <div class="map">
+        <div class="leg on"><div class="dot"><svg class="ic"><use href="#i-terminal"/></svg></div><span class="t">15분</span><h3>설치·첫 대화</h3><p>agy 실행하고 모델 고르기</p></div>
+        <div class="leg"><div class="dot"><svg class="ic"><use href="#i-users"/></svg></div><span class="t">20분</span><h3>첫 앱 만들기</h3><p>모둠 편성기 — 내 컴퓨터 안</p></div>
+        <div class="leg"><div class="dot"><svg class="ic"><use href="#i-branch"/></svg></div><span class="t">25분</span><h3>GitHub 배포</h3><p>인터넷 주소 갖기</p></div>
+        <div class="leg"><div class="dot"><svg class="ic"><use href="#i-server"/></svg></div><span class="t">15분</span><h3>두 번째 앱</h3><p>여기서 벽에 부딪힙니다</p></div>
+        <div class="leg"><div class="dot"><svg class="ic"><use href="#i-cloud"/></svg></div><span class="t">15분</span><h3>Vercel</h3><p>벽을 넘기</p></div>
+      </div>
+      <div class="note good"><svg class="ic"><use href="#i-clock"/></svg>
+        <p>중간에 막히시면 <b>손을 들어 주세요.</b> 혼자 해결하려 애쓰다 뒤처지는 게 가장 아깝습니다. 옆자리 선생님과 화면을 같이 보셔도 좋습니다.</p></div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ 2부 ══════════════════════ -->
+  <section class="slide" data-sec="2부 · 설치와 첫 대화">
+    <div class="eyebrow"><span class="num">02</span><span class="bar"></span>설치 점검<span class="time">15분</span></div>
+    <h1>아직 설치 못 하신 분</h1>
+    <div class="fill">
+      <div>
+        <div class="cmd-label"><svg class="ic"><use href="#i-terminal"/></svg>Windows PowerShell</div>
+        <div class="cmd big" data-copy="irm https://antigravity.google/cli/install.ps1 | iex">irm https://antigravity.google/cli/install.ps1 | iex</div>
+      </div>
+      <div class="cards c2">
+        <div class="card flat"><h3>PowerShell이 막혀 있다면 — 명령 프롬프트(CMD)</h3>
+          <div class="cmd" style="font-size:var(--t-micro);padding:.9cqw 1.1cqw" data-copy="curl -fsSL https://antigravity.google/cli/install.cmd -o install.cmd &amp;&amp; install.cmd &amp;&amp; del install.cmd">curl -fsSL https://antigravity.google/cli/install.cmd -o install.cmd &amp;&amp; install.cmd &amp;&amp; del install.cmd</div>
+        </div>
+        <div class="card flat"><h3>설치되는 위치</h3>
+          <p>내 사용자 폴더 안에 들어갑니다. 관리자 권한이 필요 없는 이유입니다.</p>
+          <div class="cmd" style="font-size:var(--t-micro);padding:.9cqw 1.1cqw;white-space:normal">C:\Users\사용자명\AppData\Local\agy\bin</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="2부 · 설치와 첫 대화">
+    <div class="eyebrow"><span class="num">02</span><span class="bar"></span>작업 폴더 만들기<span class="time">15분</span></div>
+    <h1>먼저 <span class="hl">폴더부터</span> 만듭니다</h1>
+    <p class="lead sub">AI는 <b>지금 있는 폴더</b>에 파일을 만듭니다. 그래서 <span class="hl">어디서 시작하느냐</span>가 중요합니다.</p>
+    <div class="fill">
+      <div class="steps">
+        <div class="step"><span class="n">1</span><span class="tx"><b>바탕화면</b>에서 마우스 오른쪽 클릭 → <b>새로 만들기</b> → <b>폴더</b></span></div>
+        <div class="step"><span class="n">2</span><span class="tx">이름을 <b>모둠편성기</b> 라고 짓습니다. 앱 하나에 폴더 하나씩 쓰는 게 나중에 헷갈리지 않습니다.</span></div>
+        <div class="step"><span class="n">3</span><span class="tx">그 폴더를 <b>더블클릭해서 엽니다.</b> 안은 비어 있는 게 정상입니다.</span></div>
+      </div>
+      <div class="note"><svg class="ic"><use href="#i-warn"/></svg>
+        <p><b>폴더를 안 만들고 그냥 시작하면</b> 파일이 엉뚱한 곳에 흩어집니다. 나중에 GitHub에 올릴 때 무엇을 올려야 할지 찾기 어려워집니다. <b>폴더 하나 = 앱 하나</b>로 기억해 주세요.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="2부 · 설치와 첫 대화">
+    <div class="eyebrow"><span class="num">02</span><span class="bar"></span>폴더에서 터미널 열기<span class="time">15분</span></div>
+    <h1>그 폴더 안에서 터미널을 엽니다</h1>
+    <p class="lead sub">세 가지 방법이 있습니다. <span class="hl">첫 번째가 가장 쉽습니다.</span></p>
+    <div class="fill">
+      <div class="cards c3">
+        <div class="card accent">
+          <span class="cap">방법 1</span>
+          <h3>주소창에 입력하기</h3>
+          <p>폴더를 연 상태에서 <b>위쪽 주소창을 클릭</b>합니다. 경로가 파랗게 선택되면 지우고</p>
+          <div class="cmd" style="font-size:var(--t-body);padding:.8cqw 1cqw;text-align:center" data-copy="powershell">powershell</div>
+          <p>이라고 친 뒤 <b>엔터</b>. 그 폴더에서 창이 열립니다. <b>cmd</b> 라고 쳐도 됩니다.</p>
+        </div>
+        <div class="card">
+          <span class="cap">방법 2</span>
+          <h3>오른쪽 클릭</h3>
+          <p>폴더 <b>안쪽 빈 공간</b>에서 마우스 오른쪽 클릭 → <b>터미널에서 열기</b></p>
+          <p>윈도우 10이라면 <b>Shift</b> 를 누른 채 오른쪽 클릭 → <b>여기에 PowerShell 창 열기</b></p>
+        </div>
+        <div class="card">
+          <span class="cap">방법 3</span>
+          <h3>직접 이동하기</h3>
+          <p>PowerShell을 먼저 열고 <b>cd</b> 명령으로 이동합니다.</p>
+          <div class="cmd" style="font-size:var(--t-micro);padding:.8cqw 1cqw;white-space:pre-wrap;word-break:break-all" data-copy="cd &quot;$env:USERPROFILE\Desktop\모둠편성기&quot;">cd "$env:USERPROFILE\Desktop\모둠편성기"</div>
+        </div>
+      </div>
+      <div class="note good"><svg class="ic"><use href="#i-check"/></svg>
+        <p>어느 방법이든 창 왼쪽에 <b>내 폴더 경로가 보이면</b> 제대로 된 것입니다. <b>…\Desktop\모둠편성기&gt;</b> 처럼 나옵니다.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="2부 · 설치와 첫 대화">
+    <div class="eyebrow"><span class="num">02</span><span class="bar"></span>시작<span class="time">15분</span></div>
+    <h1>그리고 세 글자</h1>
+    <div class="fill">
+      <div>
+        <div class="cmd-label"><svg class="ic"><use href="#i-terminal"/></svg>내 폴더에서</div>
+        <div class="cmd big" data-copy="agy">agy</div>
+      </div>
+      <div class="cards c2">
+        <div class="card flat"><h3>이게 전부입니다</h3><p>다른 옵션도, 설정 파일도 필요 없습니다. <b>agy</b> 세 글자를 치고 엔터를 누르면 Antigravity가 시작됩니다.</p></div>
+        <div class="card flat"><h3>끝낼 때는</h3><p><b>Ctrl + C</b> 를 두 번 누르거나 <b>/quit</b> 을 입력합니다. 창을 그냥 닫으셔도 됩니다.</p></div>
+      </div>
+      <div class="note good"><svg class="ic"><use href="#i-idea"/></svg>
+        <p><b>앞으로 무언가 만들고 싶을 때마다</b> — 폴더를 만들고, 그 폴더에서 터미널을 열고, <b>agy</b>. 이 세 동작이 전부입니다.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="2부 · 설치와 첫 대화">
+    <div class="eyebrow"><span class="num">02</span><span class="bar"></span>첫 실행<span class="time">15분</span></div>
+    <h1>agy 를 치면 벌어지는 일</h1>
+    <div class="fill">
+      <div class="steps">
+        <div class="step"><span class="n">1</span><span class="tx"><b>구글 로그인</b> — 브라우저가 저절로 열립니다. 로그인한 뒤 터미널로 돌아오세요. (처음 한 번만)</span></div>
+        <div class="step"><span class="n">2</span><span class="tx"><b>색상 테마</b>를 고릅니다. 아무거나 괜찮습니다. 화살표로 고르고 엔터.</span></div>
+        <div class="step"><span class="n">3</span><span class="tx"><b>화면 방식</b>을 고릅니다. 전체화면(Alt-Screen) 또는 이어쓰기(Inline). <b>이어쓰기</b>를 권합니다 — 지나간 내용을 위로 올려 볼 수 있습니다.</span></div>
+        <div class="step"><span class="n">4</span><span class="tx"><b>폴더 신뢰</b>를 묻습니다. <b>아까 만든 그 폴더가 맞는지</b> 확인하고 승인하세요. 그래야 AI가 그 폴더에 파일을 만들 수 있습니다.</span></div>
+        <div class="step"><span class="n">5</span><span class="tx">대화창이 나타나면 <b>준비 완료</b>입니다.</span></div>
+      </div>
+      <div class="note"><svg class="ic"><use href="#i-warn"/></svg>
+        <p><b>로그인했는데 터미널이 그대로라면</b> — 창을 닫고 <b>agy</b> 를 한 번 더 실행해 보세요. 초기 버전에서 자주 있는 증상입니다. 로그아웃은 <b>/logout</b> 입니다.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="2부 · 설치와 첫 대화">
+    <div class="eyebrow"><span class="num">02</span><span class="bar"></span>모델 선택<span class="time">중요</span></div>
+    <h1>오늘은 <span class="hl">Gemini 3.6 Flash (Medium)</span> 으로 통일합니다</h1>
+    <p class="lead sub">터미널에 <b>/model</b> 이라고 치면 목록이 뜹니다. 화살표로 고르고 엔터.</p>
+    <div class="fill">
+      <div class="cmd" data-copy="/model"><span class="p">›</span> /model     <span class="c"># 모델 바꾸기</span>
+<span class="p">›</span> /usage     <span class="c"># 남은 사용량 확인 (= /quota)</span></div>
+      <div class="cards c3">
+        <div class="card accent"><div class="ic-badge"><svg class="ic"><use href="#i-chip"/></svg></div>
+          <h3>빠릅니다</h3><p>기다리는 시간이 짧습니다. 100분 안에 끝내야 하는 오늘 같은 날엔 이게 가장 중요합니다.</p></div>
+        <div class="card accent"><div class="ic-badge"><svg class="ic"><use href="#i-check"/></svg></div>
+          <h3>덜 씁니다</h3><p>이전 모델보다 사용량을 최대 <b>17% 적게</b> 씁니다. 무료 한도가 그만큼 오래 갑니다.</p></div>
+        <div class="card accent"><div class="ic-badge"><svg class="ic"><use href="#i-idea"/></svg></div>
+          <h3>덜 헤맵니다</h3><p>엉뚱한 수정과 같은 자리 맴돌기가 줄었습니다. 비전공자에게 특히 체감이 큽니다.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="2부 · 설치와 첫 대화">
+    <div class="eyebrow"><span class="num">02</span><span class="bar"></span>모델 고르는 기준<span class="time">참고</span></div>
+    <h1>어떤 모델을 언제 쓸까</h1>
+    <div class="fill">
+      <div class="tw"><table>
+        <thead><tr><th>모델</th><th>이럴 때 씁니다</th></tr></thead>
+        <tbody>
+          <tr><td><b>Gemini 3.6 Flash (Low)</b></td><td>글자 색 바꾸기, 오타 고치기 같은 <b>잔손질</b></td></tr>
+          <tr class="pick"><td><b>Gemini 3.6 Flash (Medium)</b><span class="tag">오늘의 기본</span></td><td>웹앱 만들기 <b>전 과정</b>. 특별한 이유가 없으면 계속 이걸로 두세요</td></tr>
+          <tr><td><b>Gemini 3.6 Flash (High)</b></td><td>같은 걸 <b>두세 번 시켜도 안 풀릴 때만</b> 잠깐</td></tr>
+          <tr><td><b>Gemini 3.1 Pro (Low / High)</b></td><td>복잡한 설계가 필요할 때. <b>사용량 소모가 큽니다</b></td></tr>
+          <tr><td><b>Claude Sonnet 4.6 / Opus 4.6</b></td><td>고급 작업용. <b>오늘은 건드리지 않습니다</b></td></tr>
+          <tr><td><b>GPT-OSS 120B (Medium)</b></td><td>참고용 선택지</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note"><svg class="ic"><use href="#i-warn"/></svg>
+        <p>한 번 고른 모델은 <b>그 대화 안에서 계속 유지</b>됩니다. 무심코 Pro나 Claude로 바꿔두면 사용량이 빠르게 소진되어 연수 중간에 멈출 수 있습니다. <b>/usage</b> 로 가끔 확인하세요.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="2부 · 설치와 첫 대화">
+    <div class="eyebrow"><span class="num">02</span><span class="bar"></span>사용량<span class="time">참고</span></div>
+    <h1>답이 안 오면 <span class="hl">사용량부터</span> 봅니다</h1>
+    <p class="lead sub">무료로 쓰는 만큼 <b>쓸 수 있는 양이 정해져</b> 있습니다. 다 쓰면 오류가 아니라 <b>그냥 답이 오지 않습니다.</b></p>
+    <div class="fill">
+      <div class="cmd" data-copy="/usage"><span class="p">›</span> /usage     <span class="c"># 남은 사용량 확인 — 중간중간 한 번씩</span></div>
+      <div class="cards c3">
+        <div class="card"><span class="cap">첫째</span><h3>모델을 낮춥니다</h3><p><b>/model</b> 로 <b>Flash (Low)</b> 를 고르세요. 글씨 색 바꾸기 같은 잔손질에는 충분하고 훨씬 적게 씁니다.</p></div>
+        <div class="card"><span class="cap">둘째</span><h3>한 번에 모아서 부탁합니다</h3><p>"글씨 키우고, 색 진하게 하고, 인쇄 버튼도 넣어줘." <b>세 번 나눠 부탁하는 것보다</b> 아낍니다.</p></div>
+        <div class="card"><span class="cap">셋째</span><h3>시간을 둡니다</h3><p>한도는 <b>시간이 지나면 다시 찹니다.</b> 오늘 못 하면 내일 이어서 하셔도 아무 문제 없습니다.</p></div>
+      </div>
+      <div class="note"><svg class="ic"><use href="#i-warn"/></svg>
+        <p><b>가장 많이 쓰는 경우는 "같은 걸 계속 다시 시키는 것"입니다.</b> 두세 번 시켜도 안 되면 같은 말을 반복하지 마시고, <b>무엇이 어떻게 잘못됐는지</b>를 구체적으로 바꿔 말해 보세요.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="2부 · 설치와 첫 대화">
+    <div class="eyebrow"><span class="num">02</span><span class="bar"></span>첫 대화<span class="time">15분</span></div>
+    <h1>일단 말을 걸어 봅시다</h1>
+    <p class="lead sub">아직 아무것도 만들지 않습니다. <span class="hl">대답이 돌아오는지</span>만 확인합니다.</p>
+    <div class="fill">
+      <div class="prompt" data-copy="지금 이 폴더에 뭐가 있는지 알려주고, 네가 나를 어떻게 도와줄 수 있는지 세 줄로 설명해줘.">지금 이 폴더에 뭐가 있는지 알려주고, 네가 나를 어떻게 도와줄 수 있는지 세 줄로 설명해줘.</div>
+      <div class="cards c2">
+        <div class="card flat"><h3>기억해 두실 것 하나</h3><p>AI가 파일을 만들거나 고치기 전에 <b>물어봅니다.</b> 내용을 읽고 승인하세요. 그냥 계속 눌러도 되지만, 무엇을 하려는지 한 번씩 읽어 보시는 게 실력이 늡니다.</p></div>
+        <div class="card flat"><h3>한국어로 하셔도 됩니다</h3><p>영어로 쓸 필요 전혀 없습니다. <b>평소 동료 선생님께 부탁하듯</b> 쓰시면 됩니다.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ 3부 ══════════════════════ -->
+  <section class="slide" data-sec="3부 · 첫 번째 앱">
+    <div class="eyebrow"><span class="num">03</span><span class="bar"></span>프롬프트 쓰는 법<span class="time">20분</span></div>
+    <h1>좋은 부탁에는 네 가지가 들어갑니다</h1>
+    <div class="fill">
+      <div class="cards c4">
+        <div class="card"><span class="cap">무엇을</span><p>만들 물건의 이름. <b>"모둠 편성기"</b></p></div>
+        <div class="card"><span class="cap">누가 언제</span><p>쓰는 상황. <b>"수업 중 교실 TV에 띄워서"</b></p></div>
+        <div class="card"><span class="cap">화면에 뭐가</span><p>보이는 것들. <b>"이름 입력창, 버튼, 결과 카드"</b></p></div>
+        <div class="card"><span class="cap">조건</span><p>지켜야 할 것. <b>"HTML 파일 하나로"</b></p></div>
+      </div>
+      <div class="note good"><svg class="ic"><use href="#i-idea"/></svg>
+        <p><b>"쓰는 상황"을 꼭 넣으세요.</b> 교실 TV에 띄운다고 말하면 글씨를 크게 만들어 줍니다. 안 그러면 컴퓨터 화면 기준의 작은 글씨로 만듭니다. AI는 교실을 본 적이 없습니다.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="3부 · 첫 번째 앱">
+    <div class="eyebrow"><span class="num">03</span><span class="bar"></span>실습 ①<span class="time">20분</span></div>
+    <h1>그대로 복사해서 붙여넣으세요</h1>
+    <div class="fill">
+      <div class="prompt" data-copy="고등학교 교실에서 쓸 '모둠 편성기'를 만들어줘.
+
+- 수업 중에 교실 TV에 띄워놓고 쓸 거야. 글씨를 크게 해줘.
+- 학생 이름을 한 줄에 한 명씩 붙여넣는 입력창
+- 모둠 개수를 고르는 칸과 '모둠 나누기' 버튼
+- 결과는 모둠별 카드로 크게 보여주고, 각 모둠에서 발표자 한 명을 다른 색으로 표시
+- '다시 섞기' 버튼
+- 한글이 잘 보이는 글꼴, 모둠마다 다른 색
+
+index.html 파일 하나로만 만들어줘.">고등학교 교실에서 쓸 '모둠 편성기'를 만들어줘.
+
+- 수업 중에 교실 TV에 띄워놓고 쓸 거야. 글씨를 크게 해줘.
+- 학생 이름을 한 줄에 한 명씩 붙여넣는 입력창
+- 모둠 개수를 고르는 칸과 '모둠 나누기' 버튼
+- 결과는 모둠별 카드로 크게 보여주고, 각 모둠에서 발표자 한 명을 다른 색으로 표시
+- '다시 섞기' 버튼
+- 한글이 잘 보이는 글꼴, 모둠마다 다른 색
+
+index.html 파일 하나로만 만들어줘.</div>
+      <p class="small">붙여넣고 엔터 → AI가 파일을 만들겠다고 물으면 승인 → 완성까지 <b>1~2분</b> 정도 걸립니다.</p>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="3부 · 첫 번째 앱">
+    <div class="eyebrow"><span class="num">03</span><span class="bar"></span>확인<span class="time">20분</span></div>
+    <h1>만들어진 걸 열어 봅시다</h1>
+    <div class="fill">
+      <div class="steps">
+        <div class="step"><span class="n">1</span><span class="tx">아까 만든 <b>폴더를 탐색기로 엽니다.</b> <b>index.html</b> 파일이 새로 생겨 있습니다.</span></div>
+        <div class="step"><span class="n">2</span><span class="tx">그 파일을 <b>더블클릭</b>합니다. 브라우저가 열리면서 내가 만든 도구가 나타납니다.</span></div>
+        <div class="step"><span class="n">3</span><span class="tx">학생 이름 몇 개를 넣고 <b>실제로 돌려 보세요.</b></span></div>
+      </div>
+      <div class="note good"><svg class="ic"><use href="#i-check"/></svg>
+        <p><b>방금 프로그램을 하나 만드셨습니다.</b> 코드는 한 줄도 안 쓰셨습니다.</p></div>
+      <div class="note"><svg class="ic"><use href="#i-warn"/></svg>
+        <p>다만 지금 이건 <b>내 컴퓨터 안에만</b> 있습니다. 동료 선생님께 보여드리려면 파일을 보내야 하고, 받은 분은 다운로드해서 열어야 합니다. <b>이걸 해결하는 게 4부입니다.</b></p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="3부 · 첫 번째 앱">
+    <div class="eyebrow"><span class="num">03</span><span class="bar"></span>고치기<span class="time">20분</span></div>
+    <h1>마음에 안 드는 곳을 말로 고칩니다</h1>
+    <p class="lead sub">이게 바이브코딩의 진짜 힘입니다. <span class="hl">한 번에 완성할 필요가 없습니다.</span></p>
+    <div class="fill">
+      <div class="cards c2">
+        <div class="card"><h3>이렇게 말하면 됩니다</h3>
+          <ul class="bul" style="gap:.7cqw">
+            <li><svg class="ic"><use href="#i-arrow"/></svg><span>"글씨가 작아. 두 배로 키워줘."</span></li>
+            <li><svg class="ic"><use href="#i-arrow"/></svg><span>"모둠 색이 너무 흐려. 진하게 해줘."</span></li>
+            <li><svg class="ic"><use href="#i-arrow"/></svg><span>"이름을 붙여넣으면 자동으로 몇 명인지 세어줘."</span></li>
+            <li><svg class="ic"><use href="#i-arrow"/></svg><span>"결과를 인쇄할 수 있는 버튼도 넣어줘."</span></li>
+          </ul>
+        </div>
+        <div class="card"><h3>막혔을 때 쓰는 말</h3>
+          <ul class="bul warn" style="gap:.7cqw">
+            <li><svg class="ic"><use href="#i-arrow"/></svg><span>"버튼을 눌러도 아무 일이 안 일어나. 고쳐줘."</span></li>
+            <li><svg class="ic"><use href="#i-arrow"/></svg><span>"화면이 하얗게만 나와."</span></li>
+            <li><svg class="ic"><use href="#i-arrow"/></svg><span>"방금 고친 게 더 이상해졌어. 되돌려줘."</span></li>
+          </ul>
+          <p style="margin-top:.4cqw"><b>증상을 그대로 말하면 됩니다.</b> 원인을 알 필요가 없습니다.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="3부 · 첫 번째 앱">
+    <div class="eyebrow"><span class="num">03</span><span class="bar"></span>되돌리기<span class="time">20분</span></div>
+    <h1>고치다 더 이상해졌을 때</h1>
+    <p class="lead sub">고치다 보면 <b>전보다 나빠지는 순간</b>이 반드시 옵니다. 되돌릴 방법이 세 가지 있습니다.</p>
+    <div class="fill">
+      <div class="cards c3">
+        <div class="card accent"><div class="ic-badge"><svg class="ic"><use href="#i-copy"/></svg></div>
+          <h3>1 · 잘 될 때 복사해 둡니다</h3><p><b>index.html</b> 을 복사해 <b>index_백업.html</b> 로 이름을 바꿔 두세요. 망치면 백업을 다시 <b>index.html</b> 로 되돌리면 끝입니다. <b>가장 확실합니다.</b></p></div>
+        <div class="card"><div class="ic-badge"><svg class="ic"><use href="#i-agent"/></svg></div>
+          <h3>2 · 말로 되돌립니다</h3><p>"방금 고친 것 <b>되돌려줘</b>. 바로 전 상태로." 조금 전에 한 수정이라면 대개 됩니다.</p></div>
+        <div class="card"><div class="ic-badge ember"><svg class="ic"><use href="#i-refresh"/></svg></div>
+          <h3>3 · 대화를 새로 시작합니다</h3><p>같은 자리를 계속 맴돌면 창을 닫고 <b>agy</b> 를 다시 실행하세요. 엉킨 대화가 초기화되고, 파일은 그대로 남아 있습니다.</p></div>
+      </div>
+      <div class="note good"><svg class="ic"><use href="#i-idea"/></svg>
+        <p><b>4부에서 GitHub에 올리고 나면</b> 이 걱정이 크게 줄어듭니다. 올릴 때마다 그 시점이 통째로 기록되어서, <b>언제든 그때로 돌아갈 수 있기</b> 때문입니다.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="3부 · 첫 번째 앱">
+    <div class="eyebrow"><span class="num">03</span><span class="bar"></span>확인하는 습관<span class="time">꼭 읽기</span></div>
+    <h1>만들어진 것을 <span class="hl">한 번은 의심</span>하세요</h1>
+    <p class="lead sub">AI는 <b>그럴듯하게 틀립니다.</b> 화면이 멀쩡해 보여도 속이 틀려 있을 수 있습니다.</p>
+    <div class="fill">
+      <div class="cards c2">
+        <div class="card" style="border-color:var(--accent)">
+          <h3 style="color:var(--accent)">이렇게 확인합니다</h3>
+          <ul class="bul" style="gap:.7cqw">
+            <li><svg class="ic"><use href="#i-check"/></svg><span><b>답을 아는 값</b>을 넣어 봅니다. 5명을 2모둠으로 나눴을 때 <b>3명·2명</b>이 나오는지</span></li>
+            <li><svg class="ic"><use href="#i-check"/></svg><span>점수·등급은 <b>손으로 계산한 한 줄</b>과 맞춰 봅니다</span></li>
+            <li><svg class="ic"><use href="#i-check"/></svg><span>빈칸인 채로 버튼을 눌러 봅니다. <b>이상하게 동작하지 않는지</b></span></li>
+          </ul>
+        </div>
+        <div class="card" style="border-color:var(--ember)">
+          <h3 style="color:var(--ember)">특히 조심할 것</h3>
+          <ul class="bul warn" style="gap:.7cqw">
+            <li><svg class="ic"><use href="#i-arrow"/></svg><span><b>성적 산출에 쓰실 계산</b>은 반드시 기존 방식과 대조하고 쓰세요</span></li>
+            <li><svg class="ic"><use href="#i-arrow"/></svg><span>AI가 함께 써 준 <b>설명 문구나 자료</b>는 사실 확인이 필요합니다</span></li>
+          </ul>
+          <p style="margin-top:.4cqw"><b>도구를 만든 책임은 만든 사람에게 있습니다.</b> AI에게 물어봤다는 것이 근거가 되지는 않습니다.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="3부 · 첫 번째 앱">
+    <div class="eyebrow"><span class="num">03</span><span class="bar"></span>프롬프트 모음 ①<span class="time">업무용</span></div>
+    <h1>연수 끝나고 만들어 보실 것들 — 업무</h1>
+    <div class="fill">
+      <div class="cards c2" style="gap:1.1cqw">
+        <div class="card" style="padding:1.3cqw 1.5cqw;gap:.5cqw"><h3>수행평가 점수 계산기</h3><p>"평가 항목과 배점을 내가 입력하면, 학생별 점수를 넣어 총점과 등급이 자동 계산되는 표를 만들어줘. 엑셀로 내보내는 버튼도."</p></div>
+        <div class="card" style="padding:1.3cqw 1.5cqw;gap:.5cqw"><h3>학급 자리 배치도</h3><p>"교실 자리 배치도를 만들어줘. 분단 수와 줄 수를 정하면 빈 자리표가 나오고, 학생 이름을 끌어다 놓을 수 있게."</p></div>
+        <div class="card" style="padding:1.3cqw 1.5cqw;gap:.5cqw"><h3>가정통신문 회신 집계</h3><p>"학생 명단을 붙여넣으면 회신 여부를 체크할 수 있는 표가 나오고, 미제출자만 따로 모아 보여주는 화면을 만들어줘."</p></div>
+        <div class="card" style="padding:1.3cqw 1.5cqw;gap:.5cqw"><h3>시험 문항 분석표</h3><p>"문항별 정답률을 입력하면 어려운 문항 순으로 정렬되고, 막대그래프로 보여주는 도구를 만들어줘."</p></div>
+        <div class="card" style="padding:1.3cqw 1.5cqw;gap:.5cqw"><h3>상담 기록 정리</h3><p>"학생 상담 내용을 날짜별로 기록하고, 학생 이름으로 검색할 수 있는 도구를 만들어줘. 내 컴퓨터에만 저장되게."</p></div>
+        <div class="card" style="padding:1.3cqw 1.5cqw;gap:.5cqw"><h3>수업 진도표</h3><p>"한 학기 수업 차시를 표로 만들고, 진행한 차시에 체크하면 진도율이 퍼센트로 보이는 화면을 만들어줘."</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="3부 · 첫 번째 앱">
+    <div class="eyebrow"><span class="num">03</span><span class="bar"></span>프롬프트 모음 ②<span class="time">수업용</span></div>
+    <h1>연수 끝나고 만들어 보실 것들 — 수업</h1>
+    <div class="fill">
+      <div class="cards c2" style="gap:1.1cqw">
+        <div class="card" style="padding:1.3cqw 1.5cqw;gap:.5cqw"><h3>핵심 용어 플래시카드</h3><p>"용어와 뜻을 여러 개 입력하면 카드가 만들어지고, 클릭하면 뒤집히는 학습 도구를 만들어줘. 무작위 순서 버튼도."</p></div>
+        <div class="card" style="padding:1.3cqw 1.5cqw;gap:.5cqw"><h3>모둠활동 타이머</h3><p>"교실 TV에 띄울 타이머를 만들어줘. 시간을 정하고 시작하면 크게 카운트다운되고, 끝나면 화면 색이 바뀌게."</p></div>
+        <div class="card" style="padding:1.3cqw 1.5cqw;gap:.5cqw"><h3>랜덤 발문 뽑기</h3><p>"질문 목록을 넣어두면 버튼을 누를 때마다 하나씩 크게 보여주는 도구. 이미 나온 질문은 다시 안 나오게."</p></div>
+        <div class="card" style="padding:1.3cqw 1.5cqw;gap:.5cqw"><h3>OX 퀴즈 게임</h3><p>"문제와 정답을 입력해두면 학생들에게 하나씩 보여주고, O/X를 누르면 정답 여부가 크게 나오는 게임을 만들어줘."</p></div>
+        <div class="card" style="padding:1.3cqw 1.5cqw;gap:.5cqw"><h3>자기평가 체크리스트</h3><p>"수업 목표를 항목으로 넣으면 학생이 스스로 체크하고, 결과를 한 장으로 인쇄할 수 있는 활동지를 만들어줘."</p></div>
+        <div class="card" style="padding:1.3cqw 1.5cqw;gap:.5cqw"><h3>발표 순서 뽑기</h3><p>"학생 이름을 넣으면 룰렛처럼 돌아가면서 한 명을 뽑아주는 화면. 뽑힌 사람은 목록에서 빠지게."</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ 4부 ══════════════════════ -->
+  <section class="slide" data-sec="4부 · GitHub와 배포">
+    <div class="eyebrow"><span class="num">04</span><span class="bar"></span>개념<span class="time">25분</span></div>
+    <h1>GitHub가 뭔가요</h1>
+    <div class="fill">
+      <div class="cards c3">
+        <div class="card"><div class="ic-badge"><svg class="ic"><use href="#i-cloud"/></svg></div>
+          <h3>파일을 두는 곳</h3><p>내 컴퓨터가 고장 나도 살아남습니다. 집에서든 학교에서든 같은 파일을 꺼내 쓸 수 있습니다.</p></div>
+        <div class="card"><div class="ic-badge"><svg class="ic"><use href="#i-refresh"/></svg></div>
+          <h3>고친 기록이 남는 곳</h3><p>언제 무엇을 바꿨는지 전부 남습니다. <b>망쳤을 때 되돌릴 수 있습니다.</b> 이게 진짜 이유입니다.</p></div>
+        <div class="card"><div class="ic-badge"><svg class="ic"><use href="#i-globe"/></svg></div>
+          <h3>인터넷 주소를 주는 곳</h3><p><b>GitHub Pages</b> 기능을 켜면 내 폴더가 그대로 웹사이트가 됩니다. 무료입니다.</p></div>
+      </div>
+      <div class="note good"><svg class="ic"><use href="#i-idea"/></svg>
+        <p><b>비유하자면</b> — 지금까지는 학습지를 <b>내 자리 서랍</b>에만 넣어뒀습니다. GitHub는 <b>교무실 공용 캐비닛</b>에 넣는 것이고, GitHub Pages는 그 캐비닛을 <b>복도에 열어두는</b> 것입니다.</p></div>
+      <div class="photo media short">
+        <img src="https://images.unsplash.com/photo-1544383835-bda2bc66a55d?w=2000&q=80&auto=format&fit=crop"
+             alt="이름표가 붙은 서랍이 빼곡한 목재 도서관 카드 캐비닛" loading="lazy" decoding="async">
+        <span class="credit">Jan Antonin Kolar · Unsplash</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="4부 · GitHub와 배포">
+    <div class="eyebrow"><span class="num">04</span><span class="bar"></span>저장소 만들기<span class="time">25분</span></div>
+    <h1>저장소(Repository) 하나 만들기</h1>
+    <p class="lead sub"><b>저장소</b>는 그냥 <span class="hl">인터넷에 있는 폴더</span>라고 생각하시면 됩니다.</p>
+    <div class="fill">
+      <div class="steps">
+        <div class="step"><span class="n">1</span><span class="tx">github.com 로그인 → 오른쪽 위 <b>+</b> → <b>New repository</b></span></div>
+        <div class="step"><span class="n">2</span><span class="tx">이름을 영어로 짓습니다. <b>group-maker</b> 처럼 <b>띄어쓰기 없이</b>. 이 이름이 나중에 주소에 들어갑니다.</span></div>
+        <div class="step"><span class="n">3</span><span class="tx"><b>Public</b>(공개)을 선택합니다. 무료로 웹사이트를 만들려면 공개여야 합니다.</span></div>
+        <div class="step"><span class="n">4</span><span class="tx"><b>Create repository</b> 클릭. 끝입니다.</span></div>
+      </div>
+      <div class="note"><svg class="ic"><use href="#i-lock"/></svg>
+        <p><b>Public은 누구나 볼 수 있다는 뜻입니다.</b> 학생 이름, 성적, 상담 내용 같은 <b>개인정보가 든 파일은 절대 올리지 마세요.</b> 도구만 올리고, 학생 정보는 쓸 때 직접 입력하는 방식으로 만드시면 됩니다.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="4부 · GitHub와 배포">
+    <div class="eyebrow"><span class="num">04</span><span class="bar"></span>올리기 · 방법 A<span class="time">쉬움</span></div>
+    <h1>방법 A — 파일을 끌어다 놓기</h1>
+    <p class="lead sub">아무것도 설치할 필요 없습니다. <span class="hl">오늘은 이 방법으로 갑니다.</span></p>
+    <div class="fill">
+      <div class="steps">
+        <div class="step"><span class="n">1</span><span class="tx">방금 만든 저장소 화면에서 <b>uploading an existing file</b> 링크를 클릭합니다.</span></div>
+        <div class="step"><span class="n">2</span><span class="tx">탐색기에서 <b>index.html</b> 파일을 <b>끌어다 놓습니다.</b></span></div>
+        <div class="step"><span class="n">3</span><span class="tx">아래로 내려가 <b>Commit changes</b> 버튼을 누릅니다.</span></div>
+      </div>
+      <div class="note good"><svg class="ic"><use href="#i-check"/></svg>
+        <p><b>커밋(Commit)</b>은 "이 상태로 저장하고 기록에 남긴다"는 뜻입니다. 저장할 때마다 <b>무엇을 바꿨는지 한 줄 메모</b>를 남기는 것이고, 그게 나중에 되돌릴 수 있는 근거가 됩니다.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="4부 · GitHub와 배포">
+    <div class="eyebrow"><span class="num">04</span><span class="bar"></span>올리기 · 방법 B<span class="time">심화</span></div>
+    <h1>방법 B — AI에게 시키기</h1>
+    <p class="lead sub">익숙해지시면 이쪽이 훨씬 빠릅니다. <span class="hl">Git 설치가 필요합니다.</span></p>
+    <div class="fill">
+      <div class="cards c2">
+        <div class="card flat"><h3>먼저 Git을 설치</h3>
+          <p><b>git-scm.com</b> 에서 내려받아 설치합니다. 설치 중 물어보는 것들은 <b>전부 기본값</b>으로 두고 넘어가시면 됩니다.</p>
+          <p>설치 후 터미널을 <b>새로 열어야</b> 합니다.</p>
+        </div>
+        <div class="card flat"><h3>그 다음엔 이렇게만</h3>
+          <div class="prompt" style="border-left-width:.3cqw;padding:1cqw 1.2cqw;font-size:var(--t-small)" data-copy="이 폴더를 내 GitHub 저장소에 올려줘. 처음이라 설정이 안 되어 있으면 필요한 것도 같이 해줘.">이 폴더를 내 GitHub 저장소에 올려줘. 처음이라 설정이 안 되어 있으면 필요한 것도 같이 해줘.</div>
+        </div>
+      </div>
+      <div class="note"><svg class="ic"><use href="#i-warn"/></svg>
+        <p>처음 한 번은 <b>GitHub 로그인 확인</b>이 뜹니다. 브라우저가 열리면 승인해 주세요. <b>이 단계에서 막히면 방법 A로 돌아가셔도 전혀 문제없습니다.</b> 결과는 똑같습니다.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="4부 · GitHub와 배포">
+    <div class="eyebrow"><span class="num">04</span><span class="bar"></span>배포<span class="time">25분</span></div>
+    <h1>이제 인터넷 주소를 켭니다</h1>
+    <div class="fill">
+      <div class="steps">
+        <div class="step"><span class="n">1</span><span class="tx">저장소 위쪽 <b>Settings</b> 탭을 클릭합니다.</span></div>
+        <div class="step"><span class="n">2</span><span class="tx">왼쪽 목록에서 <b>Pages</b> 를 찾아 클릭합니다.</span></div>
+        <div class="step"><span class="n">3</span><span class="tx"><b>Branch</b> 항목에서 <b>main</b> 을 고르고 <b>Save</b>.</span></div>
+        <div class="step"><span class="n">4</span><span class="tx"><b>1~2분 기다린 뒤</b> 새로고침하면 화면 위에 <b>주소가 나타납니다.</b></span></div>
+      </div>
+      <div class="cmd" style="text-align:center;font-size:1.85cqw;padding:1.7cqw"><span class="c">https://</span>내아이디<span class="c">.github.io/</span>group-maker<span class="c">/</span></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="4부 · GitHub와 배포">
+    <div class="eyebrow"><span class="num">04</span><span class="bar"></span>완성<span class="time">25분</span></div>
+    <h1>동료 선생님께 링크를 보내 보세요</h1>
+    <div class="fill">
+      <div class="cards c3">
+        <div class="card accent"><div class="ic-badge"><svg class="ic"><use href="#i-globe"/></svg></div>
+          <h3>설치가 필요 없습니다</h3><p>받는 분은 링크만 누르면 됩니다. 휴대폰에서도 열립니다.</p></div>
+        <div class="card accent"><div class="ic-badge"><svg class="ic"><use href="#i-refresh"/></svg></div>
+          <h3>고치면 바로 반영됩니다</h3><p>파일을 다시 올리면 잠시 뒤 그 주소의 내용이 저절로 바뀝니다.</p></div>
+        <div class="card accent"><div class="ic-badge"><svg class="ic"><use href="#i-check"/></svg></div>
+          <h3>공짜입니다</h3><p>GitHub Pages는 무료입니다. 도메인을 사거나 서버를 빌릴 필요가 없습니다.</p></div>
+      </div>
+      <div class="note good"><svg class="ic"><use href="#i-lift"/></svg>
+        <p><b>여기까지가 절반입니다.</b> 이제 조금 더 욕심을 내 보겠습니다. 그리고 그 순간 <b>벽에 부딪히게 됩니다.</b></p></div>
+      <div class="photo media short">
+        <img src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=2000&q=80&auto=format&fit=crop"
+             alt="우주에서 내려다본 밤의 지구, 도시 불빛이 이어져 있다" loading="lazy" decoding="async">
+        <span class="credit">NASA · Unsplash</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ 5부 ══════════════════════ -->
+  <section class="slide" data-sec="5부 · 벽에 부딪히기">
+    <div class="eyebrow"><span class="num">05</span><span class="bar"></span>두 번째 앱<span class="time">15분</span></div>
+    <h1>이번엔 <span class="hl">뒤에서 일하는 부분</span>이 있는 앱</h1>
+    <p class="lead sub">지금까지 만든 건 화면뿐이었습니다. 이번엔 화면이 <b>어딘가에 물어보고</b> 답을 받아오게 만듭니다.</p>
+    <div class="fill">
+      <div class="cards c2">
+        <div class="card flat"><h3>지금까지 (화면만)</h3>
+          <p>모든 계산이 <b>내 브라우저 안에서</b> 끝납니다. 모둠을 나누는 것도 브라우저가 직접 합니다.</p></div>
+        <div class="card flat"><h3>이번엔 (화면 + 서버)</h3>
+          <p>버튼을 누르면 <b>서버에 물어봅니다.</b> 서버가 답을 골라서 돌려주면 화면에 보여줍니다.</p></div>
+      </div>
+      <div class="note"><svg class="ic"><use href="#i-server"/></svg>
+        <p><b>왜 굳이 서버가 필요하냐면</b> — 비밀번호나 API 키를 숨겨야 할 때, 여러 사람의 자료를 한곳에 모아야 할 때, 계산을 내 컴퓨터가 아닌 곳에서 해야 할 때. <b>진짜 서비스는 대부분 서버가 있습니다.</b></p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="5부 · 벽에 부딪히기">
+    <div class="eyebrow"><span class="num">05</span><span class="bar"></span>실습 ②<span class="time">15분</span></div>
+    <h1>새 폴더를 만들고, 이 부탁을 하세요</h1>
+    <div class="fill">
+      <div class="prompt" data-copy="'오늘의 수업 활동 추천기'를 만들어줘.
+
+- 화면: 교과를 고르는 선택창 + '추천받기' 버튼 + 결과 카드
+- 버튼을 누르면 /api/recommend 주소로 요청해서 결과를 받아온다
+- api/recommend.js 파일을 만들어서, 요청이 오면 수업 활동 목록 중
+  하나를 무작위로 골라 JSON으로 돌려주도록 해줘
+- Vercel에서 바로 배포되는 구조로 만들어줘
+- 서버가 응답하지 않으면 화면에 '불러올 수 없습니다'라고 크게 표시해줘
+
+파일 구조는 index.html 과 api/recommend.js 두 개로 해줘.">'오늘의 수업 활동 추천기'를 만들어줘.
+
+- 화면: 교과를 고르는 선택창 + '추천받기' 버튼 + 결과 카드
+- 버튼을 누르면 /api/recommend 주소로 요청해서 결과를 받아온다
+- api/recommend.js 파일을 만들어서, 요청이 오면 수업 활동 목록 중
+  하나를 무작위로 골라 JSON으로 돌려주도록 해줘
+- Vercel에서 바로 배포되는 구조로 만들어줘
+- 서버가 응답하지 않으면 화면에 '불러올 수 없습니다'라고 크게 표시해줘
+
+파일 구조는 index.html 과 api/recommend.js 두 개로 해줘.</div>
+      <p class="small">완성되면 <b>파일이 두 개</b> 생깁니다. 이 두 번째 파일 <b>api/recommend.js</b> 가 오늘의 핵심입니다.</p>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="5부 · 벽에 부딪히기">
+    <div class="eyebrow"><span class="num">05</span><span class="bar"></span>올리기<span class="time">15분</span></div>
+    <h1>이것도 똑같이 GitHub에 올립니다</h1>
+    <p class="lead sub">4부에서 하신 것과 <b>완전히 같은 순서</b>입니다. 다만 <span class="hl">파일이 두 개</span>라는 점만 다릅니다.</p>
+    <div class="fill">
+      <div class="steps">
+        <div class="step"><span class="n">1</span><span class="tx">저장소를 <b>새로</b> 하나 만듭니다. 이름은 <b>activity-picker</b> 처럼 영어로, <b>Public</b>으로.</span></div>
+        <div class="step"><span class="n">2</span><span class="tx"><b>index.html</b> 을 끌어다 놓고 <b>Commit changes</b>.</span></div>
+        <div class="step"><span class="n e">3</span><span class="tx"><b>api 폴더는 끌어다 놓기가 잘 안 됩니다.</b> 그럴 땐 <b>Add file → Create new file</b> 을 누르고, 이름 칸에 <b>api/recommend.js</b> 라고 <b>슬래시까지 그대로</b> 치세요. 폴더가 저절로 만들어집니다. 내용은 복사해서 붙여넣기.</span></div>
+      </div>
+      <div class="note good"><svg class="ic"><use href="#i-check"/></svg>
+        <p>저장소 첫 화면에 <b>index.html</b> 과 <b>api</b> 폴더가 <b>둘 다</b> 보이면 제대로 올라간 것입니다. 이제 아까처럼 <b>Settings → Pages</b> 를 켜 보겠습니다.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="5부 · 벽에 부딪히기">
+    <div class="eyebrow"><span class="num">05</span><span class="bar"></span>벽<span class="time">15분</span></div>
+    <h1>아까처럼 GitHub Pages에 올려 보면</h1>
+    <div class="fill">
+      <div class="vs">
+        <div class="pane">
+          <div class="hd" style="color:var(--ink)"><svg class="ic"><use href="#i-browser"/></svg>화면은 잘 나옵니다</div>
+          <div class="screen">교과 선택창과 버튼이 정상 표시</div>
+          <p>디자인도, 글씨도, 버튼도 멀쩡합니다.</p>
+        </div>
+        <div class="arrow"><svg class="ic"><use href="#i-arrow"/></svg></div>
+        <div class="pane fail">
+          <div class="hd"><svg class="ic"><use href="#i-x"/></svg>그런데 버튼을 누르면</div>
+          <div class="screen err">불러올 수 없습니다</div>
+          <p>아무리 눌러도 결과가 나오지 않습니다.</p>
+        </div>
+      </div>
+      <div class="note"><svg class="ic"><use href="#i-warn"/></svg>
+        <p><b>코드가 틀린 게 아닙니다.</b> 파일도 다 올라가 있습니다. <b>올린 곳이 할 수 없는 일</b>을 시킨 것입니다.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="5부 · 벽에 부딪히기">
+    <div class="eyebrow"><span class="num">05</span><span class="bar"></span>왜 그럴까<span class="time">15분</span></div>
+    <h1>정적과 동적, 딱 한 가지 차이</h1>
+    <div class="fill">
+      <div class="vs">
+        <div class="pane">
+          <div class="hd" style="color:var(--ink)"><svg class="ic"><use href="#i-file"/></svg>정적 — 나눠주기만</div>
+          <p><b>미리 인쇄해 둔 학습지</b>를 나눠주는 것과 같습니다. 누가 언제 와도 <b>똑같은 종이</b>를 받습니다.</p>
+          <p>빠르고, 싸고, 안전합니다. 그래서 무료입니다.</p>
+        </div>
+        <div class="arrow"><svg class="ic"><use href="#i-arrow"/></svg></div>
+        <div class="pane pass">
+          <div class="hd"><svg class="ic"><use href="#i-server"/></svg>동적 — 그때그때 만들기</div>
+          <p>요청이 올 때마다 <b>뒤에서 누군가 계산해서</b> 새 종이를 만들어 줍니다.</p>
+          <p>그 <b>"누군가"가 서버</b>입니다. 사람을 상시 대기시켜야 하니 비용이 듭니다.</p>
+        </div>
+      </div>
+      <div class="note"><svg class="ic"><use href="#i-idea"/></svg>
+        <p><b>GitHub Pages에는 그 "누군가"가 없습니다.</b> 창고에서 종이를 꺼내 주는 일만 합니다. 그래서 <b>api/recommend.js</b> 는 그냥 <b>읽히지 않는 파일</b>로 남아 있는 겁니다.</p></div>
+      <div class="photo media short">
+        <img src="https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=2000&q=80&auto=format&fit=crop"
+             alt="케이블이 빼곡히 연결된 서버 랙" loading="lazy" decoding="async">
+        <span class="credit">Taylor Vick · Unsplash</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="5부 · 벽에 부딪히기">
+    <div class="eyebrow"><span class="num">05</span><span class="bar"></span>정리<span class="time">15분</span></div>
+    <h1>GitHub Pages로 되는 것 · 안 되는 것</h1>
+    <div class="fill">
+      <div class="cards c2">
+        <div class="card" style="border-color:var(--accent)">
+          <h3 style="color:var(--accent)">이런 건 됩니다</h3>
+          <ul class="bul" style="gap:.7cqw">
+            <li><svg class="ic"><use href="#i-check"/></svg><span>모둠 편성기, 타이머, 퀴즈, 계산기</span></li>
+            <li><svg class="ic"><use href="#i-check"/></svg><span>플래시카드, 체크리스트, 활동지</span></li>
+            <li><svg class="ic"><use href="#i-check"/></svg><span>내 브라우저에만 저장하는 기록장</span></li>
+          </ul>
+          <p style="margin-top:.3cqw"><b>선생님이 만드실 것의 대부분은 여기 들어갑니다.</b></p>
+        </div>
+        <div class="card" style="border-color:var(--bad)">
+          <h3 style="color:var(--bad)">이런 건 안 됩니다</h3>
+          <ul class="bul warn" style="gap:.7cqw">
+            <li><svg class="ic"><use href="#i-x"/></svg><span>여러 사람의 답을 <b>한곳에 모으기</b></span></li>
+            <li><svg class="ic"><use href="#i-x"/></svg><span>AI에게 물어보기 (<b>키를 숨겨야</b> 함)</span></li>
+            <li><svg class="ic"><use href="#i-x"/></svg><span>로그인, 데이터베이스, 자동 알림</span></li>
+          </ul>
+          <p style="margin-top:.3cqw"><b>이걸 하려면 서버가 필요합니다.</b></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ 6부 ══════════════════════ -->
+  <section class="slide" data-sec="6부 · Vercel">
+    <div class="eyebrow"><span class="num">06</span><span class="bar"></span>해결책<span class="time">15분</span></div>
+    <h1>Vercel — 서버까지 대신 맡아주는 곳</h1>
+    <div class="fill">
+      <div class="cards c3">
+        <div class="card"><div class="ic-badge"><svg class="ic"><use href="#i-server"/></svg></div>
+          <h3>서버가 따라옵니다</h3><p><b>api</b> 폴더 안의 파일을 알아서 서버로 돌려 줍니다. 우리가 할 설정은 없습니다.</p></div>
+        <div class="card"><div class="ic-badge"><svg class="ic"><use href="#i-branch"/></svg></div>
+          <h3>GitHub와 연결됩니다</h3><p>이미 올려둔 <b>저장소를 그대로 불러오기만</b> 하면 됩니다. 파일을 다시 올릴 필요가 없습니다.</p></div>
+        <div class="card"><div class="ic-badge"><svg class="ic"><use href="#i-refresh"/></svg></div>
+          <h3>고치면 자동으로</h3><p>GitHub에 새 파일을 올리면 <b>Vercel이 알아서 다시 배포</b>합니다.</p></div>
+      </div>
+      <div class="note good"><svg class="ic"><use href="#i-idea"/></svg>
+        <p><b>중요한 건</b> — 우리가 만든 <b>코드는 하나도 안 바뀝니다.</b> 똑같은 저장소를, 다른 곳에 연결하기만 하는 것입니다.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="6부 · Vercel">
+    <div class="eyebrow"><span class="num">06</span><span class="bar"></span>연결<span class="time">15분</span></div>
+    <h1>저장소를 불러오기만 하면 됩니다</h1>
+    <div class="fill">
+      <div class="steps">
+        <div class="step"><span class="n">1</span><span class="tx"><b>vercel.com</b> 접속 → <b>Sign Up</b> → <b>Continue with GitHub</b> 를 선택합니다. 새로 가입할 필요 없이 <b>GitHub 계정으로 그대로</b> 들어갑니다.</span></div>
+        <div class="step"><span class="n">2</span><span class="tx"><b>Add New…</b> → <b>Project</b> 를 누르면 내 GitHub 저장소 목록이 나옵니다.</span></div>
+        <div class="step"><span class="n">3</span><span class="tx">두 번째 앱 저장소 옆의 <b>Import</b> 를 클릭합니다.</span></div>
+        <div class="step"><span class="n">4</span><span class="tx">설정 화면이 나오면 <b>아무것도 건드리지 말고</b> <b>Deploy</b> 를 누릅니다.</span></div>
+        <div class="step"><span class="n">5</span><span class="tx"><b>30초에서 1분쯤</b> 기다립니다. 축하 화면이 뜨면 완료입니다.</span></div>
+      </div>
+      <div class="note good"><svg class="ic"><use href="#i-check"/></svg>
+        <p><b>4단계에서 겁먹지 마세요.</b> 영어로 된 설정이 여러 개 보이지만 전부 기본값이 정답입니다. 그냥 Deploy를 누르시면 됩니다.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="6부 · Vercel">
+    <div class="eyebrow"><span class="num">06</span><span class="bar"></span>결과<span class="time">15분</span></div>
+    <h1>같은 코드, 다른 결과</h1>
+    <div class="fill">
+      <div class="vs">
+        <div class="pane fail">
+          <div class="hd"><svg class="ic"><use href="#i-x"/></svg>GitHub Pages</div>
+          <div class="screen err">불러올 수 없습니다</div>
+          <p style="font-family:var(--font-mono);font-size:var(--t-micro)">내아이디.github.io/…</p>
+        </div>
+        <div class="arrow"><svg class="ic"><use href="#i-arrow"/></svg></div>
+        <div class="pane pass">
+          <div class="hd"><svg class="ic"><use href="#i-check"/></svg>Vercel</div>
+          <div class="screen ok">오늘의 추천 활동: 짝 토론</div>
+          <p style="font-family:var(--font-mono);font-size:var(--t-micro)">프로젝트이름.vercel.app</p>
+        </div>
+      </div>
+      <div class="note good"><svg class="ic"><use href="#i-idea"/></svg>
+        <p><b>파일은 한 글자도 바꾸지 않았습니다.</b> 바뀐 건 <b>어디에 올렸느냐</b>뿐입니다. 앞으로 뭔가 안 될 때 <b>"내가 틀렸나?"보다 "여기서 되는 일인가?"</b>를 먼저 떠올리시면 됩니다.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="6부 · Vercel">
+    <div class="eyebrow"><span class="num">06</span><span class="bar"></span>이어서<span class="time">15분</span></div>
+    <h1>이제 고치는 방법도 달라집니다</h1>
+    <div class="fill">
+      <div class="map">
+        <div class="leg on"><div class="dot"><svg class="ic"><use href="#i-agent"/></svg></div><h3>말로 고친다</h3><p>agy에게 수정을 부탁합니다</p></div>
+        <div class="leg on"><div class="dot"><svg class="ic"><use href="#i-branch"/></svg></div><h3>GitHub에 올린다</h3><p>파일을 다시 올리거나 커밋합니다</p></div>
+        <div class="leg on"><div class="dot"><svg class="ic"><use href="#i-refresh"/></svg></div><h3>Vercel이 감지한다</h3><p>따로 할 일이 없습니다</p></div>
+        <div class="leg on"><div class="dot"><svg class="ic"><use href="#i-globe"/></svg></div><h3>주소가 갱신된다</h3><p>1분 뒤 모두에게 반영됩니다</p></div>
+      </div>
+      <div class="note good"><svg class="ic"><use href="#i-check"/></svg>
+        <p><b>한 번 연결해 두면 그 뒤로는 신경 쓸 게 없습니다.</b> 선생님은 고치는 것만 하시면 되고, 배포는 저절로 됩니다. 실무에서 개발자들이 실제로 쓰는 방식이 바로 이것입니다.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="6부 · Vercel">
+    <div class="eyebrow"><span class="num">06</span><span class="bar"></span>주의<span class="time">꼭 읽기</span></div>
+    <h1>쓰시기 전에 알아두실 것</h1>
+    <div class="fill">
+      <div class="cards c2">
+        <div class="card"><div class="ic-badge ember"><svg class="ic"><use href="#i-warn"/></svg></div>
+          <h3>무료 요금제는 비상업적 용도만</h3>
+          <p>Vercel 무료(Hobby) 요금제는 <b>개인·비상업적 사용</b>이 조건입니다. 수업과 연수 목적은 괜찮지만, <b>학교의 공식 대외 서비스</b>로 운영하실 계획이라면 요금제를 확인하셔야 합니다.</p></div>
+        <div class="card"><div class="ic-badge ember"><svg class="ic"><use href="#i-lock"/></svg></div>
+          <h3>개인정보는 올리지 않기</h3>
+          <p>학생 이름·성적·상담 기록은 <b>파일에 넣어 올리지 마세요.</b> 쓸 때 직접 입력하고, 저장은 <b>내 컴퓨터 안에서만</b> 되게 만드시면 됩니다.</p></div>
+      </div>
+      <div class="note"><svg class="ic"><use href="#i-clock"/></svg>
+        <p><b>무료 한도는 넉넉하지만 무제한은 아닙니다.</b> 한도를 넘기면 다음 달까지 사이트가 멈춥니다. 학급 단위로 쓰시는 정도로는 거의 닿지 않는 수준이니 크게 걱정하지 않으셔도 됩니다.</p></div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ 마무리 ══════════════════════ -->
+  <section class="slide" data-sec="마무리">
+    <div class="eyebrow"><span class="num">07</span><span class="bar"></span>정리<span class="time">마무리</span></div>
+    <h1>오늘 하신 것</h1>
+    <div class="fill">
+      <div class="recap">
+        <div class="r"><svg class="ic"><use href="#i-check"/></svg><span><b>Antigravity CLI를 설치</b>하고 구글 계정으로 로그인했습니다</span></div>
+        <div class="r"><svg class="ic"><use href="#i-check"/></svg><span><b>Gemini 3.6 Flash</b>를 골라 대화를 시작했습니다</span></div>
+        <div class="r"><svg class="ic"><use href="#i-check"/></svg><span>말로 부탁해서 <b>모둠 편성기</b>를 만들었습니다</span></div>
+        <div class="r"><svg class="ic"><use href="#i-check"/></svg><span><b>GitHub에 올리고</b> 인터넷 주소를 갖게 됐습니다</span></div>
+        <div class="r"><svg class="ic"><use href="#i-check"/></svg><span>서버가 필요한 앱을 만들어 <b>한계에 부딪혀 봤습니다</b></span></div>
+        <div class="r"><svg class="ic"><use href="#i-check"/></svg><span><b>Vercel로 옮겨</b> 그 한계를 넘었습니다</span></div>
+      </div>
+      <div class="note good"><svg class="ic"><use href="#i-lift"/></svg>
+        <p><b>코드는 한 줄도 쓰지 않으셨습니다.</b> 대신 <b>무엇이 필요한지 말하는 법</b>과, 만든 것을 <b>세상에 내놓는 법</b>을 익히셨습니다. 남은 건 반복뿐입니다.</p></div>
+      <div class="photo media">
+        <img src="https://images.unsplash.com/photo-1531545514256-b1400bc00f31?w=2000&q=80&auto=format&fit=crop"
+             alt="노트북 한 대를 함께 들여다보며 이야기하는 네 사람" loading="lazy" decoding="async">
+        <span class="credit">Mimi Thian · Unsplash</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="마무리">
+    <div class="eyebrow"><span class="num">07</span><span class="bar"></span>다음 단계<span class="time">마무리</span></div>
+    <h1>돌아가셔서 하실 일</h1>
+    <div class="fill">
+      <div class="cards c3">
+        <div class="card"><span class="cap">첫째</span><h3>가장 귀찮은 일 하나</h3><p>매주 반복하는 업무 중 <b>제일 성가신 것</b> 하나를 골라 만들어 보세요. 완성도는 신경 쓰지 마세요.</p></div>
+        <div class="card"><span class="cap">둘째</span><h3>동료에게 링크 보내기</h3><p>혼자 쓰면 도구지만, <b>나눠 쓰면 자산</b>이 됩니다. 피드백이 다음 개선의 재료입니다.</p></div>
+        <div class="card"><span class="cap">셋째</span><h3>안 되면 그대로 말하기</h3><p>막혔을 때 <b>증상을 그대로</b> 말하는 습관. 원인을 알아내는 건 AI의 몫입니다.</p></div>
+      </div>
+      <div class="links">
+        <a href="https://antigravity.google/docs/cli/getting-started" target="_blank" rel="noopener"><svg class="ic"><use href="#i-terminal"/></svg>Antigravity CLI 공식 안내<span class="u">antigravity.google/docs/cli</span></a>
+        <a href="https://antigravity.google/docs/models" target="_blank" rel="noopener"><svg class="ic"><use href="#i-chip"/></svg>사용 가능한 모델 목록<span class="u">antigravity.google/docs/models</span></a>
+        <a href="https://vercel.com" target="_blank" rel="noopener"><svg class="ic"><use href="#i-cloud"/></svg>Vercel<span class="u">vercel.com</span></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ 부록 ══════════════════════ -->
+  <section class="slide" data-sec="부록">
+    <div class="eyebrow"><span class="num">08</span><span class="bar"></span>문제 해결<span class="time">부록</span></div>
+    <h1>막혔을 때 30초 점검표</h1>
+    <p class="lead sub">손을 들기 전에 <b>이 표에서 한 줄</b>만 찾아 보세요. 대부분 여기서 풀립니다.</p>
+    <div class="fill">
+      <div class="tw"><table>
+        <thead><tr><th>이런 증상이면</th><th>먼저 이걸 해보세요</th></tr></thead>
+        <tbody>
+          <tr><td><b>agy</b> 를 찾을 수 없다고 나옴</td><td><b>터미널을 닫았다 새로 열기.</b> 그래도 안 되면 <b>where.exe agy</b> 로 확인</td></tr>
+          <tr><td>파일이 엉뚱한 곳에 생김</td><td>터미널 왼쪽 <b>경로가 내 폴더인지</b> 확인. 아니면 그 폴더에서 <b>agy</b> 를 다시 실행</td></tr>
+          <tr><td>브라우저 화면이 하얗게만 나옴</td><td><b>Ctrl + F5</b> 로 새로고침. 그대로면 <b>"화면이 하얗게 나와"</b> 라고 그대로 말하기</td></tr>
+          <tr><td>버튼을 눌러도 반응이 없음</td><td>증상을 그대로 말하기. <b>서버가 필요한 앱</b>이라면 5부·6부 내용입니다</td></tr>
+          <tr><td>답이 오지 않거나 아주 느림</td><td><b>/usage</b> 로 남은 양 확인 → <b>/model</b> 로 <b>Flash (Low)</b></td></tr>
+          <tr><td>같은 자리를 계속 맴돔</td><td>창을 닫고 <b>agy</b> 를 다시 실행해 <b>대화를 새로 시작</b></td></tr>
+          <tr><td>GitHub 주소가 404로 나옴</td><td><b>1~2분</b> 더 기다리기. 파일 이름이 <b>index.html</b> 이 맞는지 확인</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <section class="slide" data-sec="부록">
+    <div class="eyebrow"><span class="num">08</span><span class="bar"></span>한 장 정리<span class="time">부록</span></div>
+    <h1>오늘 쓴 것 전부</h1>
+    <div class="fill">
+      <div class="cards c2">
+        <div class="card flat"><h3>터미널에서 쓰는 것</h3>
+          <div class="cmd" style="font-size:var(--t-small);padding:1cqw 1.2cqw"><span class="p">›</span> agy        <span class="c"># 시작 — 내 폴더에서</span>
+<span class="p">›</span> /model     <span class="c"># 모델 바꾸기</span>
+<span class="p">›</span> /usage     <span class="c"># 남은 사용량</span>
+<span class="p">›</span> /quit      <span class="c"># 끝내기</span>
+<span class="p">›</span> /logout    <span class="c"># 로그아웃</span></div>
+        </div>
+        <div class="card flat"><h3>기억할 것은 세 동작뿐</h3>
+          <div class="steps" style="gap:.72cqw">
+            <div class="step"><span class="n">1</span><span class="tx" style="font-size:var(--t-small)"><b>폴더</b>를 하나 만든다</span></div>
+            <div class="step"><span class="n">2</span><span class="tx" style="font-size:var(--t-small)">그 폴더에서 터미널을 연다 — 주소창에 <b>powershell</b></span></div>
+            <div class="step"><span class="n">3</span><span class="tx" style="font-size:var(--t-small)"><b>agy</b> 라고 친다</span></div>
+          </div>
+          <p style="margin-top:.3cqw">그 다음은 <b>평소 부탁하듯</b> 한국어로 말하면 됩니다.</p>
+        </div>
+      </div>
+      <div class="links">
+        <a href="https://antigravity.google/docs/cli/getting-started" target="_blank" rel="noopener"><svg class="ic"><use href="#i-terminal"/></svg>Antigravity CLI 설치·사용법<span class="u">antigravity.google/docs/cli</span></a>
+        <a href="https://github.com" target="_blank" rel="noopener"><svg class="ic"><use href="#i-branch"/></svg>GitHub<span class="u">github.com</span></a>
+        <a href="https://vercel.com" target="_blank" rel="noopener"><svg class="ic"><use href="#i-cloud"/></svg>Vercel<span class="u">vercel.com</span></a>
+      </div>
+    </div>
+  </section>
+
+  <div class="chrome">
+    <span><b id="secName">시작</b></span>
+    <span class="count"><span id="cur">1</span> / <span id="tot">1</span></span>
+  </div>
+ </div>
+</div>
+
+<div class="hint" id="hint"><kbd>←</kbd><kbd>→</kbd> 넘기기 · <kbd>F</kbd> 전체화면 · 명령어는 눌러서 복사</div>
+
+<script>
+(function(){
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var cur = 0;
+  var elCur = document.getElementById('cur');
+  var elTot = document.getElementById('tot');
+  var elSec = document.getElementById('secName');
+  var elRail = document.getElementById('railFill');
+  var hint = document.getElementById('hint');
+
+  elTot.textContent = slides.length;
+
+  function show(i){
+    if(i < 0) i = 0;
+    if(i > slides.length - 1) i = slides.length - 1;
+    slides[cur].classList.remove('is-active');
+    cur = i;
+    slides[cur].classList.add('is-active');
+    elCur.textContent = cur + 1;
+    elSec.textContent = slides[cur].getAttribute('data-sec') || '';
+    elRail.style.width = ((cur) / (slides.length - 1) * 100) + '%';
+    if(location.hash !== '#' + (cur + 1)) history.replaceState(null, '', '#' + (cur + 1));
+  }
+
+  document.addEventListener('keydown', function(e){
+    if(e.metaKey || e.ctrlKey || e.altKey) return;
+    var k = e.key;
+    if(k === 'ArrowRight' || k === 'PageDown' || k === ' ' || k === 'Enter'){ e.preventDefault(); show(cur + 1); }
+    else if(k === 'ArrowLeft' || k === 'PageUp' || k === 'Backspace'){ e.preventDefault(); show(cur - 1); }
+    else if(k === 'Home'){ e.preventDefault(); show(0); }
+    else if(k === 'End'){ e.preventDefault(); show(slides.length - 1); }
+    else if(k === 'f' || k === 'F'){
+      e.preventDefault();
+      if(document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+    }
+    hideHint();
+  });
+
+  document.querySelector('.deck').addEventListener('click', function(e){
+    if(e.target.closest('a') || e.target.closest('.copy') || e.target.closest('[data-copy]')) return;
+    var r = document.getElementById('stage').getBoundingClientRect();
+    show(e.clientX < r.left + r.width * 0.28 ? cur - 1 : cur + 1);
+    hideHint();
+  });
+
+  // click-to-copy on every command / prompt block
+  document.querySelectorAll('[data-copy]').forEach(function(box){
+    var btn = document.createElement('button');
+    btn.className = 'copy';
+    btn.type = 'button';
+    btn.textContent = '복사';
+    box.appendChild(btn);
+    function doCopy(){
+      var text = box.getAttribute('data-copy');
+      var done = function(){
+        btn.textContent = '복사됨';
+        btn.classList.add('done');
+        setTimeout(function(){ btn.textContent = '복사'; btn.classList.remove('done'); }, 1600);
+      };
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else fallback();
+      function fallback(){
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); done(); } catch(err) {}
+        document.body.removeChild(ta);
+      }
+    }
+    btn.addEventListener('click', function(e){ e.stopPropagation(); doCopy(); });
+    box.addEventListener('click', function(e){ e.stopPropagation(); doCopy(); });
+    box.style.cursor = 'copy';
+  });
+
+  /* Photos are hotlinked. If the venue blocks them or the network is
+     down, drop the broken <img> and let the tint plate stand in — a
+     teal field reads as intentional, a broken-image icon does not. */
+  Array.prototype.forEach.call(document.querySelectorAll('.photo img'), function(im){
+    function fail(){ if (im.parentNode) im.parentNode.classList.add('no-img'); }
+    im.addEventListener('error', fail);
+    if (im.complete && im.naturalWidth === 0) fail();
+  });
+
+  var hintTimer = setTimeout(hideHint, 7000);
+  function hideHint(){ clearTimeout(hintTimer); hint.classList.add('gone'); }
+
+  var start = parseInt((location.hash || '').replace('#',''), 10);
+  show(isNaN(start) ? 0 : start - 1);
+})();
+</script>

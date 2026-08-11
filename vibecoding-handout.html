@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>말로 만드는 수업 도구 — 연수 배포자료</title>
+<style>
+  :root{
+    --ground:#EEF1F4; --surface:#FFFFFF; --ink:#101A26; --muted:#61707E;
+    --accent:#0C6F72; --ember:#C2571A; --bad:#B23A2E;
+    --line:#D3DAE1; --line-soft:#E6EAEF; --code-bg:#F2F5F8;
+    --font-sans:'Pretendard Variable','Pretendard',-apple-system,'Apple SD Gothic Neo','Malgun Gothic','맑은 고딕',system-ui,sans-serif;
+    --font-serif:Georgia,'Times New Roman','Batang',serif;
+    --font-mono:'Cascadia Mono','Consolas','D2Coding','Menlo','Courier New',monospace;
+  }
+
+  *{box-sizing:border-box}
+  html{background:var(--ground)}
+  body{
+    margin:0; padding:8mm 0 14mm;
+    font-family:var(--font-sans); color:var(--ink);
+    font-size:10.2pt; line-height:1.52;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ─── 종이 ─────────────────────────────────────── */
+  .doc{
+    width:210mm; margin:0 auto; padding:14mm 15mm 13mm;
+    background:var(--surface);
+    box-shadow:0 1px 3px rgba(16,26,38,.13), 0 8px 24px rgba(16,26,38,.07);
+  }
+
+  /* 부(部) 구분 — 쪽을 강제로 넘기지 않고 흐름 안에서 자리를 잡는다 */
+  .part{
+    margin:9mm 0 6mm; padding-top:3mm;
+    border-top:.9mm solid var(--ink);
+    font-size:11pt; font-weight:700; letter-spacing:-.01em;
+    break-after:avoid;
+  }
+
+  /* ─── 머리글 ───────────────────────────────────── */
+  .doc-head{
+    display:flex; align-items:flex-end; justify-content:space-between;
+    gap:8mm; padding-bottom:3.5mm; margin-bottom:6mm;
+    border-bottom:.9mm solid var(--ink);
+  }
+  .doc-head .t h1{
+    margin:0; font-size:18pt; line-height:1.25; letter-spacing:-.02em;
+  }
+  .doc-head .t p{ margin:1.6mm 0 0; color:var(--muted); font-size:9.4pt }
+  .doc-head .stamp{
+    flex:none; text-align:right; font-family:var(--font-serif); font-style:italic;
+    color:var(--muted); font-size:9pt; line-height:1.5;
+  }
+  .doc-head .stamp b{ display:block; font-style:normal; font-family:var(--font-sans);
+    font-size:9.6pt; color:var(--ink); letter-spacing:.02em }
+
+  .runhead{
+    display:flex; align-items:center; justify-content:space-between;
+    margin:0 0 5.5mm; padding-bottom:2.4mm; border-bottom:.35mm solid var(--line);
+    font-size:9pt; color:var(--muted);
+  }
+  .runhead b{ color:var(--ink); font-size:9.6pt }
+  .runhead .pg{ font-family:var(--font-serif); font-style:italic }
+
+  /* ─── 섹션 ─────────────────────────────────────── */
+  section{ margin:0 0 6.5mm; break-inside:avoid }
+  h2{
+    display:flex; align-items:baseline; gap:2.6mm;
+    margin:0 0 3mm; font-size:12.4pt; letter-spacing:-.01em;
+  }
+  h2 .n{
+    font-family:var(--font-serif); font-style:italic; font-size:11pt;
+    color:var(--ember); flex:none;
+  }
+  h2 .tail{
+    flex:1; height:.3mm; background:var(--line); margin-left:1mm;
+    transform:translateY(-1mm);
+  }
+  h3{ margin:0 0 1.6mm; font-size:10.4pt; letter-spacing:-.01em }
+  p{ margin:0 0 2.2mm }
+  p:last-child{ margin-bottom:0 }
+  .sub{ color:var(--muted); font-size:9.4pt; margin:-1.4mm 0 3mm }
+  b{ font-weight:700 }
+  .tealt{ color:var(--accent) }
+  .embt{ color:var(--ember) }
+
+  /* ─── 격자 ─────────────────────────────────────── */
+  .g2{ display:grid; grid-template-columns:1fr 1fr; gap:4mm }
+  .g3{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:4mm }
+
+  .box{
+    border:.35mm solid var(--line); border-radius:1.6mm;
+    padding:3.4mm 4mm; background:var(--surface);
+  }
+  .box.tint{ background:#F7F9FB }
+  .box.teal{ border-color:var(--accent) }
+  .box.emb{ border-color:var(--ember) }
+  .box p{ font-size:9.5pt }
+
+  .cap{
+    display:block; font-family:var(--font-serif); font-style:italic;
+    font-size:8.8pt; color:var(--muted); margin-bottom:1mm;
+    letter-spacing:.03em;
+  }
+
+  /* ─── 명령·프롬프트 ────────────────────────────── */
+  .cmd{
+    font-family:var(--font-mono); font-size:9.6pt; line-height:1.62;
+    background:var(--code-bg); border:.35mm solid var(--line-soft);
+    border-left:1mm solid var(--accent);
+    border-radius:1.2mm; padding:2.8mm 3.4mm; margin:0 0 2.6mm;
+    white-space:pre-wrap; word-break:break-all;
+  }
+  .cmd.big{ font-size:11.4pt; padding:3.6mm 4mm }
+  .cmd .c{ color:var(--muted) }
+  .cmd .p{ color:var(--ember) }
+  .cmd:last-child{ margin-bottom:0 }
+
+  .prompt{
+    font-size:9.5pt; line-height:1.6;
+    background:#F7F9FB; border:.35mm solid var(--line-soft);
+    border-left:1mm solid var(--ember);
+    border-radius:1.2mm; padding:3.2mm 3.8mm;
+    white-space:pre-wrap;
+  }
+
+  /* ─── 단계 ─────────────────────────────────────── */
+  ol.steps{ margin:0; padding:0; list-style:none; counter-reset:s }
+  ol.steps li{
+    counter-increment:s; position:relative;
+    padding-left:7.2mm; margin-bottom:1.9mm; font-size:9.7pt;
+  }
+  ol.steps li:last-child{ margin-bottom:0 }
+  ol.steps li::before{
+    content:counter(s); position:absolute; left:0; top:.1mm;
+    width:5mm; height:5mm; border-radius:50%;
+    background:var(--accent); color:#fff;
+    font-family:var(--font-serif); font-size:8.4pt;
+    display:flex; align-items:center; justify-content:center;
+  }
+  ol.steps.emb li::before{ background:var(--ember) }
+
+  ul.bul{ margin:0; padding:0; list-style:none }
+  ul.bul li{
+    position:relative; padding-left:4.6mm; margin-bottom:1.5mm; font-size:9.6pt;
+  }
+  ul.bul li:last-child{ margin-bottom:0 }
+  ul.bul li::before{
+    content:''; position:absolute; left:.6mm; top:1.9mm;
+    width:1.8mm; height:1.8mm; border-radius:50%; background:var(--accent);
+  }
+  ul.bul.warn li::before{ background:var(--ember) }
+  ul.bul.bad li::before{ background:var(--bad) }
+
+  /* ─── 체크리스트 ───────────────────────────────── */
+  ul.chk{ margin:0; padding:0; list-style:none }
+  ul.chk li{
+    position:relative; padding-left:7mm; margin-bottom:2.4mm; font-size:9.8pt;
+  }
+  ul.chk li:last-child{ margin-bottom:0 }
+  ul.chk li::before{
+    content:''; position:absolute; left:0; top:.5mm;
+    width:4.4mm; height:4.4mm; border:.45mm solid var(--ink); border-radius:.8mm;
+  }
+
+  /* ─── 표 ───────────────────────────────────────── */
+  table{ width:100%; border-collapse:collapse; font-size:9.4pt }
+  th,td{ text-align:left; padding:2.2mm 3mm; border-bottom:.3mm solid var(--line-soft); vertical-align:top }
+  thead th{
+    border-bottom:.5mm solid var(--ink); font-size:9pt;
+    letter-spacing:.02em; white-space:nowrap;
+  }
+  tbody tr:last-child td{ border-bottom:none }
+  td.k{ width:38%; }
+  code{ font-family:var(--font-mono); font-size:9.1pt; background:var(--code-bg);
+    padding:.3mm 1.2mm; border-radius:.8mm; white-space:nowrap }
+
+  /* ─── 주의 ─────────────────────────────────────── */
+  .note{
+    border-left:1mm solid var(--ember); background:#FDF7F2;
+    padding:3mm 3.6mm; border-radius:0 1.2mm 1.2mm 0; font-size:9.5pt;
+  }
+  .note.good{ border-left-color:var(--accent); background:#F1F7F7 }
+  .note.bad{ border-left-color:var(--bad); background:#FCF4F3 }
+  .note p{ font-size:9.5pt }
+
+  /* ─── 흐름 ─────────────────────────────────────── */
+  .flow{ display:grid; grid-template-columns:repeat(4,1fr); gap:3mm; align-items:stretch }
+  .flow .f{
+    border:.35mm solid var(--line); border-radius:1.6mm; padding:2.8mm 3mm;
+    position:relative; background:#F7F9FB;
+  }
+  .flow .f h4{ margin:0 0 1mm; font-size:9.6pt }
+  .flow .f p{ margin:0; font-size:8.8pt; color:var(--muted); line-height:1.45 }
+  .flow .f span.i{
+    font-family:var(--font-serif); font-style:italic; font-size:8.4pt;
+    color:var(--ember); display:block; margin-bottom:.6mm;
+  }
+
+  /* ─── 꼬리 ─────────────────────────────────────── */
+  .foot{
+    margin-top:7mm; padding-top:3mm; border-top:.35mm solid var(--line);
+    font-size:8.8pt; color:var(--muted);
+  }
+  .foot > span{ display:block; margin-top:2.4mm }
+  .links{ display:flex; flex-wrap:wrap; gap:2mm 7mm; font-size:9.3pt }
+  .links a{ color:var(--ink); text-decoration:none; border-bottom:.3mm solid var(--line) }
+  .links a span{ font-family:var(--font-mono); color:var(--muted); font-size:8.8pt }
+
+  .memo{
+    border:.35mm dashed var(--line); border-radius:1.6mm;
+    padding:3.4mm 4mm; min-height:26mm;
+  }
+  .memo .cap{ margin-bottom:2mm }
+  .memo .ln{ height:7mm; border-bottom:.3mm solid var(--line-soft) }
+  .memo .ln:last-child{ border-bottom:none }
+
+  /* ─── 인쇄 ─────────────────────────────────────── */
+  @page{ size:A4; margin:13mm 14mm }
+  @media print{
+    html{ background:#fff }
+    body{ padding:0; font-size:10pt }
+    .doc{ width:auto; margin:0; padding:0; box-shadow:none }
+    .cmd,.prompt,.note,.box,.flow .f,table,thead th,td{
+      -webkit-print-color-adjust:exact; print-color-adjust:exact;
+    }
+    .doc-head{ break-after:avoid }
+    tr,.box,.flow .f{ break-inside:avoid }
+  }
+
+  /* 화면에서 창이 좁을 때만 단을 푼다.
+     A4 인쇄 폭은 794px이라 screen 한정이 아니면 인쇄에서도 단이 무너진다. */
+  @media screen and (max-width:220mm){
+    .doc{ width:auto; max-width:210mm; padding:8mm }
+    .g3{ grid-template-columns:1fr }
+    .g2{ grid-template-columns:1fr }
+    .flow{ grid-template-columns:1fr 1fr }
+  }
+</style>
+</head>
+<body>
+
+<div class="doc">
+  <div class="doc-head">
+    <div class="t">
+      <h1>말로 만드는 수업 도구,<br>그리고 전 세계에 공개하기</h1>
+      <p>고등학교 교사 직무연수 · 100분 · 배포자료</p>
+    </div>
+    <div class="stamp">
+      <b>Antigravity CLI</b>
+      Gemini 3.6 Flash<br>
+      GitHub · Vercel
+    </div>
+  </div>
+
+  <section>
+    <h2><span class="n">00</span>연수 전에 끝내 주세요<span class="tail"></span></h2>
+    <p class="sub">당일에는 확인만 5분 하고 바로 만들기로 들어갑니다. 여기서 막히면 연수 전에 알려 주세요.</p>
+    <div class="g2">
+      <div class="box tint">
+        <ul class="chk">
+          <li><b>개인 구글 계정</b>으로 로그인해 두기<br>
+            <span style="color:var(--muted);font-size:9pt">교육청 계정은 외부 서비스 로그인이 막혀 있는 경우가 있습니다.</span></li>
+          <li><b>Antigravity CLI 설치</b> (아래 명령어 한 줄)</li>
+          <li><b>GitHub 가입</b> — github.com, 이메일 인증까지</li>
+        </ul>
+      </div>
+      <div class="box">
+        <span class="cap">설치 확인</span>
+        <p>터미널을 <b>새로</b> 열고 <code>agy</code> 를 입력 → 브라우저가 열리며 구글 로그인을 요청 → 터미널로 돌아와 <b>대화 화면이 보이면 완료</b>입니다.</p>
+        <p style="margin-top:2mm"><b class="embt">'agy' 용어가 인식되지 않습니다</b> 라고 나오면 → 터미널을 완전히 닫았다가 다시 여세요. <b>열에 아홉은 이걸로 해결됩니다.</b></p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">01</span>설치 명령어<span class="tail"></span></h2>
+    <div class="cmd big"><span class="c"># Windows · PowerShell</span>
+irm https://antigravity.google/cli/install.ps1 | iex</div>
+    <div class="cmd"><span class="c"># macOS</span>
+curl -fsSL https://antigravity.google/cli/install.sh | bash</div>
+    <div class="cmd"><span class="c"># PowerShell이 막혀 있을 때 · 명령 프롬프트(CMD)</span>
+curl -fsSL https://antigravity.google/cli/install.cmd -o install.cmd &amp;&amp; install.cmd &amp;&amp; del install.cmd</div>
+    <div class="note good">
+      <p><b>설치가 끝나면 터미널 창을 완전히 닫았다가 다시 여세요.</b> 이걸 안 하면 다음 확인 단계에서 "찾을 수 없다"고 나옵니다. 가장 흔한 실수입니다.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">02</span>그래도 <code>agy</code> 를 못 찾을 때<span class="tail"></span></h2>
+    <p class="sub">윈도우는 <b>프로그램이 어디 있는지 적어둔 목록</b>을 보고 명령을 찾습니다. 그 목록이 <b>환경 변수 Path</b> 입니다.</p>
+    <div class="g2">
+      <div class="box">
+        <span class="cap">방법 A · 마우스로 (권장)</span>
+        <ol class="steps">
+          <li>시작 검색창에 <b>환경 변수</b> → <b>시스템 환경 변수 편집</b></li>
+          <li>아래쪽 <b>환경 변수(N)…</b> 버튼</li>
+          <li><b>위쪽</b> "사용자 변수"에서 <b>Path</b> → <b>편집</b></li>
+          <li><b>새로 만들기</b> → 아래 경로 붙여넣기 → <b>확인</b> 세 번</li>
+          <li><b>터미널을 새로 열기</b></li>
+        </ol>
+      </div>
+      <div class="box">
+        <span class="cap">넣을 경로 · 확인 명령</span>
+        <div class="cmd">%LOCALAPPDATA%\agy\bin</div>
+        <div class="cmd"><span class="p">›</span> where.exe agy   <span class="c"># 경로가 나오면 정상</span></div>
+        <p style="font-size:9.2pt;color:var(--muted)">C:\Users\내이름\AppData\Local\agy\bin 과 같은 곳입니다.</p>
+      </div>
+    </div>
+    <div class="note" style="margin-top:3mm">
+      <p><b>"사용자 변수"에 넣으세요.</b> 아래쪽 "시스템 변수"는 컴퓨터 전체에 영향을 주고 관리자 권한이 필요합니다. <b>기존에 있던 줄은 지우지 마세요.</b></p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">03</span>무엇을 만들든 이 세 동작<span class="tail"></span></h2>
+    <div class="g3">
+      <div class="box teal">
+        <span class="cap">하나</span>
+        <h3>폴더를 만든다</h3>
+        <p>바탕화면에 앱 이름으로 폴더 하나. <b>폴더 하나 = 앱 하나.</b></p>
+      </div>
+      <div class="box teal">
+        <span class="cap">둘</span>
+        <h3>그 폴더에서 터미널을 연다</h3>
+        <p>폴더를 연 상태에서 <b>위쪽 주소창</b>을 클릭하고 <code>powershell</code> 입력 후 엔터.</p>
+      </div>
+      <div class="box teal">
+        <span class="cap">셋</span>
+        <h3>agy 라고 친다</h3>
+        <p>창 왼쪽에 <b>내 폴더 경로</b>가 보이면 제대로 된 것입니다.</p>
+      </div>
+    </div>
+    <div class="note" style="margin-top:3mm">
+      <p><b>AI는 "지금 있는 폴더"에 파일을 만듭니다.</b> 폴더를 안 만들고 시작하면 파일이 엉뚱한 곳에 흩어져, 나중에 무엇을 올려야 할지 찾기 어려워집니다.</p>
+    </div>
+  </section>
+
+  <div class="part">실습 프롬프트 — 그대로 복사해서 쓰셔도 됩니다</div>
+
+  <section>
+    <h2><span class="n">04</span>좋은 부탁에 들어가는 네 가지<span class="tail"></span></h2>
+    <table>
+      <thead><tr><th class="k">넣을 것</th><th>예시</th></tr></thead>
+      <tbody>
+        <tr><td class="k"><b>무엇을</b> 만들지</td><td>"모둠 편성기"</td></tr>
+        <tr><td class="k"><b>누가 언제</b> 쓰는지</td><td>"수업 중 교실 TV에 띄워서"</td></tr>
+        <tr><td class="k"><b>화면에 무엇이</b> 보일지</td><td>"이름 입력창, 버튼, 결과 카드"</td></tr>
+        <tr><td class="k"><b>지켜야 할 조건</b></td><td>"HTML 파일 하나로"</td></tr>
+      </tbody>
+    </table>
+    <div class="note good" style="margin-top:3mm">
+      <p><b>"쓰는 상황"을 꼭 넣으세요.</b> 교실 TV에 띄운다고 말하면 글씨를 크게 만들어 줍니다. 안 그러면 컴퓨터 화면 기준의 작은 글씨가 됩니다. <b>AI는 교실을 본 적이 없습니다.</b></p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">05</span>실습 ① 모둠 편성기<span class="tail"></span></h2>
+    <p class="sub">폴더 이름 예시 : <b>모둠편성기</b> — 만들어진 <code>index.html</code> 을 더블클릭하면 바로 열립니다.</p>
+    <div class="prompt">고등학교 교실에서 쓸 '모둠 편성기'를 만들어줘.
+
+- 수업 중에 교실 TV에 띄워놓고 쓸 거야. 글씨를 크게 해줘.
+- 학생 이름을 한 줄에 한 명씩 붙여넣는 입력창
+- 모둠 개수를 고르는 칸과 '모둠 나누기' 버튼
+- 결과는 모둠별 카드로 크게 보여주고, 각 모둠에서 발표자 한 명을 다른 색으로 표시
+- '다시 섞기' 버튼
+- 한글이 잘 보이는 글꼴, 모둠마다 다른 색
+
+index.html 파일 하나로만 만들어줘.</div>
+  </section>
+
+  <section>
+    <h2><span class="n">06</span>실습 ② 오늘의 수업 활동 추천기<span class="tail"></span></h2>
+    <p class="sub">폴더를 <b>새로</b> 만들고 시작하세요. 이번엔 파일이 <b>두 개</b> 생깁니다 — 여기서 벽에 부딪힙니다.</p>
+    <div class="prompt">'오늘의 수업 활동 추천기'를 만들어줘.
+
+- 화면: 교과를 고르는 선택창 + '추천받기' 버튼 + 결과 카드
+- 버튼을 누르면 /api/recommend 주소로 요청해서 결과를 받아온다
+- api/recommend.js 파일을 만들어서, 요청이 오면 수업 활동 목록 중
+  하나를 무작위로 골라 JSON으로 돌려주도록 해줘
+- Vercel에서 바로 배포되는 구조로 만들어줘
+- 서버가 응답하지 않으면 화면에 '불러올 수 없습니다'라고 크게 표시해줘
+
+파일 구조는 index.html 과 api/recommend.js 두 개로 해줘.</div>
+  </section>
+
+  <section>
+    <h2><span class="n">07</span>고칠 때 쓰는 말<span class="tail"></span></h2>
+    <div class="g2">
+      <div class="box">
+        <h3 class="tealt">바꾸고 싶을 때</h3>
+        <ul class="bul">
+          <li>"글씨가 작아. 두 배로 키워줘."</li>
+          <li>"모둠 색이 너무 흐려. 진하게 해줘."</li>
+          <li>"이름을 붙여넣으면 자동으로 몇 명인지 세어줘."</li>
+          <li>"결과를 인쇄할 수 있는 버튼도 넣어줘."</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3 class="embt">막혔을 때</h3>
+        <ul class="bul warn">
+          <li>"버튼을 눌러도 아무 일이 안 일어나. 고쳐줘."</li>
+          <li>"화면이 하얗게만 나와."</li>
+          <li>"방금 고친 게 더 이상해졌어. 되돌려줘."</li>
+        </ul>
+        <p style="margin-top:2mm"><b>증상을 그대로 말하면 됩니다.</b> 원인을 알 필요가 없습니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">08</span>더 이상해졌을 때 되돌리기<span class="tail"></span></h2>
+    <div class="g3">
+      <div class="box tint">
+        <span class="cap">가장 확실한 방법</span>
+        <h3>1 · 잘 될 때 복사해 두기</h3>
+        <p><code>index.html</code> 을 복사해 <code>index_백업.html</code> 로. 망치면 백업을 다시 <code>index.html</code> 로 되돌리면 끝입니다.</p>
+      </div>
+      <div class="box tint">
+        <span class="cap">조금 전 일이라면</span>
+        <h3>2 · 말로 되돌리기</h3>
+        <p>"방금 고친 것 되돌려줘. 바로 전 상태로."</p>
+      </div>
+      <div class="box tint">
+        <span class="cap">같은 자리를 맴돌면</span>
+        <h3>3 · 대화를 새로 시작</h3>
+        <p>창을 닫고 <code>agy</code> 재실행. 엉킨 대화가 초기화되고 <b>파일은 그대로</b> 남습니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="part">공개하기 — GitHub와 Vercel</div>
+
+  <section>
+    <h2><span class="n">09</span>GitHub에 올리고 주소 켜기<span class="tail"></span></h2>
+    <div class="g2">
+      <div class="box">
+        <span class="cap">저장소 만들기</span>
+        <ol class="steps">
+          <li>github.com 로그인 → 오른쪽 위 <b>+</b> → <b>New repository</b></li>
+          <li>이름은 영어로, 띄어쓰기 없이 (<code>group-maker</code>)</li>
+          <li><b>Public</b> 선택 — 무료 웹사이트는 공개여야 합니다</li>
+          <li><b>Create repository</b></li>
+        </ol>
+      </div>
+      <div class="box">
+        <span class="cap">파일 올리고 주소 켜기</span>
+        <ol class="steps emb">
+          <li><b>uploading an existing file</b> → <code>index.html</code> 끌어다 놓기 → <b>Commit changes</b></li>
+          <li><b>Settings</b> → 왼쪽 <b>Pages</b></li>
+          <li><b>Branch</b> 에서 <b>main</b> 선택 → <b>Save</b></li>
+          <li><b>1~2분</b> 뒤 새로고침하면 주소가 나타납니다</li>
+        </ol>
+      </div>
+    </div>
+    <div class="cmd big" style="margin-top:3mm;text-align:center;border-left-color:var(--ember)"><span class="c">https://</span>내아이디<span class="c">.github.io/</span>group-maker<span class="c">/</span></div>
+    <div class="note bad" style="margin-top:3mm">
+      <p><b>Public은 누구나 볼 수 있다는 뜻입니다.</b> 학생 이름·성적·상담 기록이 든 파일은 <b>절대 올리지 마세요.</b> 도구만 올리고, 학생 정보는 쓸 때 직접 입력하는 방식으로 만드시면 됩니다.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">10</span>파일이 두 개인 앱을 올릴 때<span class="tail"></span></h2>
+    <p class="sub">실습 ②는 <code>api</code> 폴더가 있습니다. 폴더는 끌어다 놓기가 잘 안 됩니다.</p>
+    <div class="note">
+      <p><b>Add file → Create new file</b> 을 누르고, 이름 칸에 <code>api/recommend.js</code> 라고 <b>슬래시까지 그대로</b> 치세요. 폴더가 저절로 만들어집니다. 내용은 복사해서 붙여넣으면 됩니다. 저장소 첫 화면에 <code>index.html</code> 과 <code>api</code> 폴더가 <b>둘 다</b> 보이면 성공입니다.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">11</span>정적과 동적 — 딱 한 가지 차이<span class="tail"></span></h2>
+    <div class="g2">
+      <div class="box">
+        <h3>정적 — 나눠주기만</h3>
+        <p><b>미리 인쇄해 둔 학습지</b>를 나눠주는 것과 같습니다. 누가 언제 와도 똑같은 종이를 받습니다. 빠르고 싸고 안전해서 <b>무료</b>입니다.</p>
+        <p style="margin-top:2mm;color:var(--muted);font-size:9.2pt">GitHub Pages가 하는 일이 이것뿐입니다. 그래서 <code>api/recommend.js</code> 는 <b>읽히지 않는 파일</b>로 남습니다.</p>
+      </div>
+      <div class="box teal">
+        <h3 class="tealt">동적 — 그때그때 만들기</h3>
+        <p>요청이 올 때마다 <b>뒤에서 누군가 계산해서</b> 새 종이를 만들어 줍니다. 그 "누군가"가 <b>서버</b>입니다.</p>
+        <p style="margin-top:2mm;color:var(--muted);font-size:9.2pt">Vercel은 <code>api</code> 폴더의 파일을 <b>알아서 서버로 돌려 줍니다.</b></p>
+      </div>
+    </div>
+    <table style="margin-top:3mm">
+      <thead><tr><th class="k">GitHub Pages로 되는 것</th><th>서버가 있어야 하는 것</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="k">모둠 편성기 · 타이머 · 퀴즈 · 계산기 · 플래시카드 · 체크리스트 · 활동지 · 내 브라우저에만 저장하는 기록장<br><b class="tealt">선생님이 만드실 것의 대부분</b></td>
+          <td>여러 사람의 답을 한곳에 모으기 · AI에게 물어보기(키를 숨겨야 함) · 로그인 · 데이터베이스 · 자동 알림<br><b class="embt">이럴 때만 Vercel</b></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2><span class="n">12</span>Vercel 연결 — 코드는 그대로<span class="tail"></span></h2>
+    <ol class="steps">
+      <li><b>vercel.com</b> → <b>Sign Up</b> → <b>Continue with GitHub</b> (새로 가입할 필요 없습니다)</li>
+      <li><b>Add New…</b> → <b>Project</b> → 저장소 옆 <b>Import</b></li>
+      <li>설정 화면은 <b>아무것도 건드리지 말고</b> <b>Deploy</b>. 영어가 많이 보여도 전부 기본값이 정답입니다.</li>
+      <li><b>30초~1분</b> 기다리면 <code>프로젝트이름.vercel.app</code> 주소가 나옵니다.</li>
+    </ol>
+    <div class="flow" style="margin-top:3.5mm">
+      <div class="f"><span class="i">then</span><h4>말로 고친다</h4><p>agy에게 수정을 부탁</p></div>
+      <div class="f"><span class="i">then</span><h4>GitHub에 올린다</h4><p>파일을 다시 올리기</p></div>
+      <div class="f"><span class="i">then</span><h4>Vercel이 감지</h4><p>따로 할 일 없음</p></div>
+      <div class="f"><span class="i">then</span><h4>주소가 갱신</h4><p>1분 뒤 모두에게 반영</p></div>
+    </div>
+    <div class="note" style="margin-top:3mm">
+      <p><b>무료(Hobby) 요금제는 개인·비상업적 사용이 조건입니다.</b> 수업·연수 목적은 괜찮지만 <b>학교의 공식 대외 서비스</b>로 운영하실 계획이라면 요금제를 확인하셔야 합니다. 무료 한도는 넉넉하지만 무제한은 아닙니다.</p>
+    </div>
+  </section>
+
+  <div class="part">혼자 하실 때 보는 장</div>
+
+  <section>
+    <h2><span class="n">13</span>막혔을 때 30초 점검표<span class="tail"></span></h2>
+    <table>
+      <thead><tr><th class="k">이런 증상이면</th><th>먼저 이걸 해보세요</th></tr></thead>
+      <tbody>
+        <tr><td class="k"><code>agy</code> 를 찾을 수 없다고 나옴</td><td><b>터미널을 닫았다 새로 열기.</b> 그래도 안 되면 <code>where.exe agy</code></td></tr>
+        <tr><td class="k">파일이 엉뚱한 곳에 생김</td><td>터미널 왼쪽 <b>경로가 내 폴더인지</b> 확인 → 그 폴더에서 <code>agy</code> 다시 실행</td></tr>
+        <tr><td class="k">화면이 하얗게만 나옴</td><td><b>Ctrl + F5</b> 로 새로고침 → 그대로면 증상을 그대로 말하기</td></tr>
+        <tr><td class="k">버튼을 눌러도 반응 없음</td><td>증상 그대로 말하기. <b>서버가 필요한 앱</b>이면 Vercel로</td></tr>
+        <tr><td class="k">답이 안 오거나 아주 느림</td><td><code>/usage</code> 로 남은 양 확인 → <code>/model</code> 로 <b>Flash (Low)</b></td></tr>
+        <tr><td class="k">같은 자리를 계속 맴돔</td><td>창을 닫고 <code>agy</code> 재실행. <b>대화를 새로 시작</b></td></tr>
+        <tr><td class="k">GitHub 주소가 404</td><td><b>1~2분</b> 더 기다리기. 파일 이름이 <code>index.html</code> 이 맞는지 확인</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2><span class="n">14</span>명령어 · 모델<span class="tail"></span></h2>
+    <div class="g2">
+      <div class="box">
+        <span class="cap">터미널에서</span>
+        <div class="cmd"><span class="p">›</span> agy        <span class="c"># 시작 — 내 폴더에서</span>
+<span class="p">›</span> /model     <span class="c"># 모델 바꾸기</span>
+<span class="p">›</span> /usage     <span class="c"># 남은 사용량</span>
+<span class="p">›</span> /quit      <span class="c"># 끝내기</span>
+<span class="p">›</span> /logout    <span class="c"># 로그아웃</span></div>
+      </div>
+      <div class="box">
+        <span class="cap">모델 고르는 기준</span>
+        <table>
+          <tbody>
+            <tr><td class="k"><b>Flash (Low)</b></td><td>글자 색·오타 같은 잔손질</td></tr>
+            <tr><td class="k"><b>Flash (Medium)</b><br><span style="color:var(--ember);font-size:8.8pt">기본으로 두세요</span></td><td>웹앱 만들기 전 과정</td></tr>
+            <tr><td class="k"><b>Flash (High)</b></td><td>두세 번 시켜도 안 풀릴 때만 잠깐</td></tr>
+            <tr><td class="k"><b>Pro · Claude</b></td><td>사용량 소모가 큽니다. 당분간 쓰지 마세요</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="note" style="margin-top:3mm">
+      <p><b>사용량이 떨어지면</b> — 모델을 <b>Low</b>로 낮추고, 여러 수정을 <b>한 번에 모아서</b> 부탁하세요. 한도는 시간이 지나면 다시 찹니다. 가장 많이 소모하는 경우는 <b>같은 걸 계속 다시 시키는 것</b>입니다.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">15</span>쓰시기 전에 꼭<span class="tail"></span></h2>
+    <div class="g2">
+      <div class="box teal">
+        <h3 class="tealt">한 번은 의심하기</h3>
+        <ul class="bul">
+          <li><b>답을 아는 값</b>을 넣어 보기 — 5명을 2모둠으로 → 3명·2명</li>
+          <li>점수·등급은 <b>손으로 계산한 한 줄</b>과 대조</li>
+          <li>빈칸인 채로 버튼 눌러 보기</li>
+        </ul>
+      </div>
+      <div class="box emb">
+        <h3 class="embt">개인정보</h3>
+        <ul class="bul warn">
+          <li>학생 이름·성적·상담 기록은 <b>파일에 넣어 올리지 않기</b></li>
+          <li>쓸 때 직접 입력하고, 저장은 <b>내 컴퓨터 안에서만</b></li>
+          <li>성적 산출에 쓰실 계산은 <b>기존 방식과 대조</b> 후 사용</li>
+        </ul>
+      </div>
+    </div>
+    <p style="margin-top:2.5mm;font-size:9.5pt"><b>도구를 만든 책임은 만든 사람에게 있습니다.</b> AI에게 물어봤다는 것이 근거가 되지는 않습니다.</p>
+  </section>
+
+  <section>
+    <h2><span class="n">16</span>돌아가셔서 만들어 보실 것<span class="tail"></span></h2>
+    <div class="g2">
+      <div class="box tint">
+        <span class="cap">업무</span>
+        <ul class="bul">
+          <li>수행평가 점수 계산기</li>
+          <li>학급 자리 배치도</li>
+          <li>가정통신문 회신 집계</li>
+          <li>시험 문항 분석표</li>
+          <li>수업 진도표</li>
+        </ul>
+      </div>
+      <div class="box tint">
+        <span class="cap">수업</span>
+        <ul class="bul">
+          <li>핵심 용어 플래시카드</li>
+          <li>모둠활동 타이머</li>
+          <li>랜덤 발문 뽑기 · 발표 순서 뽑기</li>
+          <li>OX 퀴즈 게임</li>
+          <li>자기평가 체크리스트</li>
+        </ul>
+      </div>
+    </div>
+    <div class="note good" style="margin-top:3mm">
+      <p><b>가장 귀찮은 일 하나</b>부터 만들어 보세요. 완성도는 신경 쓰지 마시고, 만든 것은 <b>동료에게 링크로</b> 보내 보세요. 혼자 쓰면 도구지만 나눠 쓰면 자산이 됩니다.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="memo">
+      <span class="cap">메모</span>
+      <div class="ln"></div><div class="ln"></div><div class="ln"></div>
+    </div>
+  </section>
+
+  <div class="foot">
+    <div class="links">
+      <a href="https://antigravity.google/docs/cli/getting-started">Antigravity CLI <span>antigravity.google/docs/cli</span></a>
+      <a href="https://github.com">GitHub <span>github.com</span></a>
+      <a href="https://vercel.com">Vercel <span>vercel.com</span></a>
+    </div>
+    <span>말로 만드는 수업 도구 — 교사 직무연수 배포자료</span>
+  </div>
+</div>
+
+</body>
+</html>
